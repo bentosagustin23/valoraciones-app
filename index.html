@@ -1,42 +1,23 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>m realtors | Valoraciones</title>
-    
-    <!-- LIBRERÍAS (React, Estilos, Iconos y Firebase) -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+import React, { useState, useEffect } from 'react';
+import { 
+  Building2, User, FileText, Home, Ruler, Zap, 
+  Droplet, Maximize, CheckSquare, Printer, Plus, 
+  Trash2, ChevronDown, ChevronUp, Shield, Star, 
+  MapPin, Briefcase, LogOut, Save, LayoutDashboard,
+  Search, Eye, Lock, Menu, X, Cloud, CloudOff, Database,
+  Thermometer, Trees, Bath, Sofa, Utensils
+} from 'lucide-react';
 
-    <!-- Firebase SDKs -->
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+// --- CONFIGURACIÓN DE FIREBASE ---
+import { initializeApp } from "firebase/app";
+import { 
+  getFirestore, collection, addDoc, onSnapshot, 
+  deleteDoc, doc, updateDoc, query, orderBy 
+} from "firebase/firestore";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "firebase/auth";
 
-    <style>
-        /* Estilos para impresión y móvil */
-        @media print {
-            .no-print { display: none !important; }
-            body { background: white; -webkit-print-color-adjust: exact; }
-            .break-inside-avoid { page-break-inside: avoid; }
-        }
-        body { -webkit-tap-highlight-color: transparent; }
-        input, select, textarea { font-size: 16px !important; } /* Evita zoom en iPhone */
-    </style>
-</head>
-<body class="bg-slate-100 text-slate-900">
-
-    <div id="root"></div>
-
-    <script type="text/babel">
-        const { useState, useEffect } = React;
-        
-        // --- 1. CONEXIÓN A LA NUBE (FIREBASE) ---
-       const firebaseConfig = {
+// ✅ TUS CREDENCIALES
+const firebaseConfig = {
   apiKey: "AIzaSyBO4Q__t8QynrfwJ6PbwQYa_322hsNL8wI",
   authDomain: "valoraciones-maresme-fa2b8.firebaseapp.com",
   projectId: "valoraciones-maresme-fa2b8",
@@ -45,392 +26,796 @@
   appId: "1:1081791203093:web:8cc7d40a2f1ccbd5a00b1c"
 };
 
-        // Inicializar Firebase
-        let db, auth;
-        try {
-            if (!firebase.apps.length) {
-                firebase.initializeApp(firebaseConfig);
-            }
-            db = firebase.firestore();
-            auth = firebase.auth();
-        } catch (error) {
-            console.error("Firebase Error:", error);
+// Inicialización de Firebase
+let db = null;
+let auth = null;
+
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+  auth = getAuth(app);
+} catch (error) {
+  console.error("Error conectando a Firebase:", error);
+}
+
+// --- COMPONENTES UI ---
+
+const Section = ({ title, icon: Icon, children, isOpen, onToggle }) => (
+  <div className="mb-4 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print:border-0 print:shadow-none print:mb-8 break-inside-avoid">
+    <button 
+      onClick={onToggle}
+      className="w-full flex items-center justify-between p-4 bg-slate-50 border-b border-slate-100 active:bg-slate-200 transition-colors print:hidden touch-manipulation"
+    >
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-blue-100 text-blue-700 rounded-lg">
+          <Icon size={22} />
+        </div>
+        <h2 className="text-lg font-bold text-slate-800 text-left uppercase tracking-wide">{title}</h2>
+      </div>
+      {isOpen ? <ChevronUp size={22} className="text-slate-400" /> : <ChevronDown size={22} className="text-slate-400" />}
+    </button>
+    
+    <div className="hidden print:flex items-center gap-2 p-2 border-b-2 border-slate-800 mb-4 break-inside-avoid">
+      <Icon size={20} className="text-slate-800" />
+      <h2 className="text-xl font-bold text-slate-900 uppercase">{title}</h2>
+    </div>
+
+    <div className={`p-4 md:p-6 ${isOpen ? 'block' : 'hidden'} print:block print:p-0`}>
+      {children}
+    </div>
+  </div>
+);
+
+const InputGroup = ({ label, children, className = "" }) => (
+  <div className={`flex flex-col gap-1.5 ${className} break-inside-avoid`}>
+    <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider print:text-black">{label}</label>
+    {children}
+  </div>
+);
+
+const CheckboxBtn = ({ label, checked, onChange }) => (
+  <label className={`
+    flex items-center justify-center px-3 py-2 rounded-lg border cursor-pointer transition-all text-sm font-medium touch-manipulation select-none
+    ${checked 
+      ? 'bg-blue-600 border-blue-600 text-white shadow-md print:bg-white print:text-black print:border-black print:justify-start print:px-0 print:shadow-none' 
+      : 'bg-white border-slate-200 text-slate-600 active:bg-slate-100 print:hidden'}
+  `}>
+    <input type="checkbox" className="hidden" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <span className="print:hidden">{label}</span>
+    <span className="hidden print:inline-flex items-center gap-2">
+      <CheckSquare size={16} /> {label}
+    </span>
+  </label>
+);
+
+const RadioOptions = ({ name, options, value, onChange }) => (
+  <div className="flex flex-wrap gap-2">
+    {options.map((opt) => (
+      <label 
+        key={opt}
+        className={`
+          flex-1 min-w-[80px] text-center px-2 py-2 rounded-lg border cursor-pointer transition-all text-xs font-bold uppercase touch-manipulation select-none
+          ${value === opt 
+            ? 'bg-slate-800 border-slate-800 text-white shadow-md print:bg-transparent print:text-black print:border-2 print:border-black' 
+            : 'bg-white border-slate-200 text-slate-600 active:bg-slate-100 print:hidden'}
+        `}
+      >
+        <input type="radio" name={name} className="hidden" value={opt} checked={value === opt} onChange={(e) => onChange(e.target.value)} />
+        {opt}
+      </label>
+    ))}
+  </div>
+);
+
+const TextArea = ({ value, onChange, placeholder, rows = 3 }) => (
+    <textarea 
+        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-y"
+        rows={rows}
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+    />
+);
+
+// --- ESTADO INICIAL COMPLETO (BASE + MEJORAS + ADRI) ---
+const initialFormState = {
+    // 1. Datos Generales
+    tipoInmueble: 'Piso', direccion: '', refCatastral: '',
+    
+    // Propietarios
+    propietario1: { nombre: '', nif: '', email: '', movil: '' },
+    propietario2: { nombre: '', nif: '', email: '', movil: '' },
+    tipoPropiedad: 'Plena', // Plena, Indiviso, Nuda, Usufructo
+    
+    // 2. Legal y Financiero
+    cedula: 'SI', certificadoEnergetico: 'En trámite', 
+    ite: 'NO', fechaIte: '', fechaItePrevista: '',
+    cargas: 'No', notasCargas: '', // Hipotecas, embargos
+    certificadoDeuda: false, tasacionPrevia: '', valorTasacion: '',
+    licenciasObra: '',
+    
+    // Costes
+    ibiCoste: '', residuosCoste: '', gastosComunidad: '', luzAguaCoste: '',
+
+    // 3. Estructura y Superficie (Base + Mejoras)
+    estadoGeneral: 'Bueno', humedades: false, 
+    supConstruida: '', supHabitable: '', 
+    alturaTecho: '', molduras: false,
+    anioConstruccion: '', ultimaReforma: '', 
+    revestimientoSuelo: '', // Material
+    materialConstruccion: 'Hormigón', // Hormigón o Pladur (Info Adri)
+    fachadaTipo: '', // Piedra, mármol, ventilada (Mejoras)
+
+    // 4. Calidades y Acabados (Lujo - Mejoras)
+    carpinteriaExtMarca: '', // Technal, Schüco
+    carpinteriaExtVidrio: '', // Doble, Triple, UV
+    persianasMotor: false, aislamientoAcustico: 'Normal',
+    carpinteriaIntMaterial: '', puertasAltura: '', // Suelo a techo
+    sueloRadiante: false,
+    
+    // 5. Instalaciones (Detalle Mejoras)
+    calefaccion: { presencia: false, fuente: 'Gas', sistema: 'Radiadores' }, // Fuente: Gas/Elec/Solar. Sistema: Rad/Suelo/Bomba
+    aireAcondicionado: { presencia: false, sistema: 'Split', unidades: '', ubicacion: '' }, // Sistema: Split/Conductos/Central
+    
+    // Agua y Gas (Info Adri)
+    estadoPlomeria: '', estadoGas: '', 
+    calderaTipo: '', calentadorAgua: '', // Capacidad/Calidad
+
+    // Electricidad y Domótica
+    instalacionElectrica: 'Origen', // Origen/Reformada
+    domotica: 'Ninguna', // Persianas, Luces, Clima, Voz
+    conectividad: false, // Fibra en todas estancias
+
+    // 6. Seguridad
+    puertaSeguridad: false, vigilancia: 'No', horarioPorteria: '', 
+    alarma: { perimetral: false, interior: false }, 
+    cajaFuerte: false, accesoBiometrico: false,
+
+    // 7. Distribución Interior
+    cocina: { 
+        medidas: '', nevera: false, vitro: false, gas: false, induccion: false, 
+        micro: false, lavavajillas: false, lavadero: 'No', 
+        marcasElectro: '', encimeraTipo: '', isla: false 
+    },
+    salon: { int: false, ext: true, medidas: '', nota: '' }, 
+    comedor: { int: true, ext: false, medidas: '', nota: '' },
+    
+    habitaciones: [{ id: 1, tipo: 'Doble', int: false, ext: true, armarios: false, medidas: '' }],
+    banos: [{ id: 1, tipo: 'Completo', ducha: true, banera: false, reformado: false, marcas: '', jacuzzi: false }], // Marcas (Hansgrohe)
+
+    // 8. Exterior y Anexos (Detalle Mejoras)
+    balcon: { existe: false, medidas: '', orientacion: '' }, 
+    terraza: { existe: false, medidas: '', orientacion: '' },
+    piscina: { presencia: false, tipo: 'Privada', medidas: '', forma: 'Rectangular', agua: 'Cloro' }, // Salina/Natural
+    jardin: { presencia: false, medidas: '', tipo: 'Césped', tipoDesnivel: 'En una sola planta', vistas: '' }, // Huerto/Pavimentado
+    parking: { existe: false, tipo: 'Interior', tamano: 'Mediano', mismaFinca: true, cargadorElectrico: false, plazas: '', medidas: '' },
+    trastero: { existe: false, medidas: '', incluido: true },
+
+    // 9. Lujo Adicional
+    gimnasio: false, cine: false, bodega: false, spa: false, pistaDeportiva: false, 
+    ascensorPrivado: false, ascensorComunitario: false,
+
+    // 10. Entorno
+    zonaExclusiva: '', serviciosComunitarios: '', // Club social, etc.
+
+    // 11. Info Adicional Adri (Checks Técnicos)
+    checkDerramas: false, checkDerramasNota: '', // Fondos comunidad ITE
+    checkFondos: false, checkFondosNota: '', // NUEVO: Fondos Disponibles
+    checkHumedadesNota: '',
+    checkEficienciaSolar: '', // Orientación para placas
+    observaciones: ''
+};
+
+// --- COMPONENTE PRINCIPAL ---
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [view, setView] = useState('login');
+  const [valuations, setValuations] = useState([]);
+  const [currentValuation, setCurrentValuation] = useState(null);
+  const [formData, setFormData] = useState(initialFormState);
+  const [isCloudEnabled, setIsCloudEnabled] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
+
+  const [openSections, setOpenSections] = useState({
+    general: true, legal: false, structure: false, qualities: false,
+    installations: false, distribution: false, exterior: false, 
+    luxury: false, technical: false
+  });
+
+  // Efecto Auth + Firebase
+  useEffect(() => {
+    // 1. Manejo de Autenticación
+    if (auth) {
+      const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+        if (firebaseUser) {
+          setIsAuthReady(true);
+        } else {
+          signInAnonymously(auth).catch((error) => console.warn("Auth Anónima Fallida:", error));
         }
+      });
+      return () => unsubscribeAuth();
+    } else {
+      // Si no hay auth configurada (modo local estricto), asumimos que está "listo" para usar localStorage
+      setIsAuthReady(true);
+    }
+  }, []);
 
-        // --- 2. COMPONENTES VISUALES ---
-        
-        // Iconos SVG (Lucide)
-        const Icons = {
-            Building2: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>,
-            User: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
-            FileText: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>,
-            Home: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
-            Ruler: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>,
-            Zap: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
-            Trees: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 5.3-2.1"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .6-1.7L13 2.6a1 1 0 0 0-1.4 0L8.2 7.3a1 1 0 0 0 .6 1.7H9l-2 3.7"/></svg>,
-            CheckSquare: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>,
-            ChevronDown: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>,
-            ChevronUp: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>,
-            Save: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
-            Printer: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>,
-            Trash2: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-2 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>,
-            Plus: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>,
-            Search: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
-            LogOut: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>,
-            Cloud: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 19c0-1.7-1.3-3-3-3h-1.1c-.1-2.9-2.4-5.2-5.3-5.3-2.6-.1-5 1.7-5.5 4.3"/><path d="M5.5 19A4.5 4.5 0 0 1 6 10.3"/><path d="M17.5 19a4.5 4.5 0 0 0 .5-9"/></svg>,
-            CloudOff: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22.6 14.6a5 5 0 0 0-4-7.4"/><path d="M15 8.7a6.9 6.9 0 0 0-6.1-2.4"/><path d="M9.8 19h10a4.8 4.8 0 0 0 4.2-4.6"/><path d="M2 2l20 20"/><path d="M5.6 5.6a8 8 0 0 0-1.2 5.8"/><path d="M2 15a5.7 5.7 0 0 0 7.7 7.7"/></svg>,
-            Shield: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
-            Droplet: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.6c-4 4.3-8 9-8 13.4 0 3.3 2.7 6 6 6s6-2.7 6-6c0-4.4-4-9.1-8-13.4z"/></svg>,
-            Sofa: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/><path d="M5 21v-8"/><path d="M19 21v-8"/><path d="M2 17h20"/></svg>,
-            Utensils: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>,
-            Bath: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1.9 2.3l.8.8"/><path d="M15 10A13 13 0 1 0 2 10"/><path d="M9 20h6"/></svg>,
-            Star: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        };
+  useEffect(() => {
+    // 2. Manejo de Datos (solo cuando Auth está listo)
+    if (isAuthReady) {
+      if (db && auth?.currentUser) {
+        setIsCloudEnabled(true);
+        const q = query(collection(db, "valoraciones"), orderBy("date", "desc"));
+        const unsubscribeSnapshot = onSnapshot(q, (qs) => {
+          setValuations(qs.docs.map(d => ({ id: d.id, ...d.data() })));
+        }, (e) => {
+          console.error("Firebase Perms Error:", e);
+          setIsCloudEnabled(false); // Fallback si fallan permisos
+          const local = localStorage.getItem('valuations');
+          if (local) setValuations(JSON.parse(local));
+        });
+        return () => unsubscribeSnapshot();
+      } else {
+        // Fallback Local
+        const local = localStorage.getItem('valuations');
+        if (local) setValuations(JSON.parse(local));
+      }
+    }
+  }, [isAuthReady]);
 
-        const Section = ({ title, iconName, children, isOpen, onToggle }) => {
-            const IconComponent = Icons[iconName] || Icons.Home;
-            return (
-                <div className="mb-4 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print:border-0 print:shadow-none print:mb-8 break-inside-avoid">
-                    <button onClick={onToggle} className="w-full flex items-center justify-between p-4 bg-slate-50 border-b border-slate-100 active:bg-slate-200 transition-colors no-print touch-manipulation">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-blue-100 text-blue-700 rounded-lg"><IconComponent size={22} /></div>
-                            <h2 className="text-lg font-bold text-slate-800 text-left uppercase tracking-wide">{title}</h2>
-                        </div>
-                        {isOpen ? <Icons.ChevronUp size={22} /> : <Icons.ChevronDown size={22} />}
-                    </button>
-                    
-                    <div className="hidden print:flex items-center gap-2 p-2 border-b-2 border-slate-800 mb-4 break-inside-avoid">
-                        <IconComponent size={20} className="text-slate-800" />
-                        <h2 className="text-xl font-bold text-slate-900 uppercase">{title}</h2>
-                    </div>
+  const handleLogin = (u, p) => {
+    if ((u === 'Agustin' && p === 'Maresme123') || (['Euge', 'Adri', 'Natalia'].includes(u) && p === '1234')) {
+      setUser({ name: u, role: u === 'Agustin' ? 'admin' : 'user' });
+      setView('dashboard');
+      return true;
+    }
+    return false;
+  };
 
-                    <div className={`p-4 md:p-6 ${isOpen ? 'block' : 'hidden'} print:block print:p-0`}>
-                        {children}
-                    </div>
+  const handleLogout = () => { setUser(null); setView('login'); setFormData(initialFormState); };
+
+  const startNewValuation = () => {
+    setFormData(initialFormState);
+    setCurrentValuation(null);
+    setView('editor');
+    window.scrollTo(0,0);
+  };
+
+  const editValuation = (val) => {
+    setFormData(val.data);
+    setCurrentValuation(val);
+    setView('editor');
+    window.scrollTo(0,0);
+  };
+
+  const saveValuation = async () => {
+    setIsLoading(true);
+    const newVal = {
+      creator: user.name,
+      date: currentValuation?.date || new Date().toLocaleString(),
+      address: formData.direccion || 'Sin Dirección',
+      data: formData,
+      timestamp: Date.now()
+    };
+    try {
+      if (isCloudEnabled && db) {
+        if (currentValuation?.id) await updateDoc(doc(db, "valoraciones", currentValuation.id), newVal);
+        else await addDoc(collection(db, "valoraciones"), newVal);
+      } else {
+        const updated = currentValuation?.id 
+          ? valuations.map(v => v.id === currentValuation.id ? { ...newVal, id: currentValuation.id } : v)
+          : [...valuations, { ...newVal, id: Date.now().toString() }];
+        setValuations(updated);
+        localStorage.setItem('valuations', JSON.stringify(updated));
+      }
+      setView('dashboard');
+    } catch (e) { alert("Error: " + e.message); } finally { setIsLoading(false); }
+  };
+
+  const deleteValuation = async (id) => {
+    if(!window.confirm('¿Borrar definitivamente?')) return;
+    if (isCloudEnabled && db) await deleteDoc(doc(db, "valoraciones", id));
+    else {
+        const updated = valuations.filter(v => v.id !== id);
+        setValuations(updated);
+        localStorage.setItem('valuations', JSON.stringify(updated));
+    }
+  };
+
+  const updateField = (f, v) => setFormData(p => ({ ...p, [f]: v }));
+  const updateNested = (p, f, v) => setFormData(prev => ({ ...prev, [p]: { ...prev[p], [f]: v } }));
+  const updateArr = (arrName, id, f, v) => setFormData(p => ({ ...p, [arrName]: p[arrName].map(i => i.id === id ? { ...i, [f]: v } : i) }));
+  
+  if (view === 'login') return <LoginScreen onLogin={handleLogin} dbStatus={isCloudEnabled} />;
+  if (view === 'dashboard') return <Dashboard user={user} valuations={valuations} onNew={startNewValuation} onEdit={editValuation} onDelete={deleteValuation} onLogout={handleLogout} dbStatus={isCloudEnabled} />;
+
+  return (
+    <div className="min-h-screen bg-slate-100 pb-20 print:bg-white print:pb-0 font-sans text-slate-900">
+      <header className="sticky top-0 z-50 bg-slate-900 text-white shadow-lg print:hidden">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div className="flex items-center gap-3 overflow-hidden">
+                <button onClick={() => setView('dashboard')} className="p-1 -ml-1 text-slate-400 hover:text-white"><ChevronDown className="rotate-90" size={24}/></button>
+                <div className="truncate">
+                    <h1 className="font-bold text-base leading-tight">Editor</h1>
+                    <p className="text-[10px] text-slate-400 truncate">{formData.direccion || 'Nueva Propiedad'}</p>
                 </div>
-            );
-        };
-
-        const InputGroup = ({ label, children, className = "" }) => (
-            <div className={`flex flex-col gap-1.5 ${className} break-inside-avoid`}>
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider print:text-black">{label}</label>
-                {children}
             </div>
-        );
+            <div className="flex gap-2 shrink-0">
+                <button onClick={saveValuation} disabled={isLoading} className={`text-white p-2 rounded-lg shadow-lg flex items-center gap-2 ${isLoading ? 'bg-slate-500' : 'bg-green-600 active:bg-green-700'}`}>
+                    <Save size={20} /><span className="hidden sm:inline">{isLoading ? '...' : 'Guardar'}</span>
+                </button>
+                <button onClick={() => window.print()} className="bg-blue-600 active:bg-blue-700 text-white p-2 rounded-lg shadow-lg"><Printer size={20} /></button>
+            </div>
+        </div>
+      </header>
 
-        const CheckboxBtn = ({ label, checked, onChange }) => (
-            <label className={`
-                flex items-center justify-center px-3 py-2 rounded-lg border cursor-pointer transition-all text-sm font-medium touch-manipulation select-none
-                ${checked 
-                ? 'bg-blue-600 border-blue-600 text-white shadow-md print:bg-white print:text-black print:border-black print:justify-start print:px-0 print:shadow-none' 
-                : 'bg-white border-slate-200 text-slate-600 active:bg-slate-100 no-print'}
-            `}>
-                <input type="checkbox" className="hidden" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-                <span className="no-print">{label}</span>
-                <span className="hidden print:inline-flex items-center gap-2">
-                    <Icons.CheckSquare size={16} /> {label}
-                </span>
-            </label>
-        );
+      {/* CABECERA IMPRESIÓN */}
+      <div className="hidden print:block mb-6 pt-4 border-b-4 border-slate-900 pb-4">
+        <div className="flex justify-between items-end">
+            <div>
+                <h1 className="text-4xl font-black uppercase tracking-widest text-slate-900">Valoración</h1>
+                <p className="text-slate-500 text-sm mt-1">m realtors | Agente: {user?.name}</p>
+            </div>
+            <div className="text-right">
+                <p className="text-lg font-bold">{formData.direccion}</p>
+                <p className="text-xs text-slate-400">{currentValuation?.date}</p>
+            </div>
+        </div>
+      </div>
 
-        const RadioOptions = ({ name, options, value, onChange }) => (
-            <div className="flex flex-wrap gap-2">
-                {options.map((opt) => (
-                    <label key={opt} className={`
-                        flex-1 min-w-[80px] text-center px-2 py-2 rounded-lg border cursor-pointer transition-all text-xs font-bold uppercase touch-manipulation select-none
-                        ${value === opt 
-                            ? 'bg-slate-800 border-slate-800 text-white shadow-md print:bg-transparent print:text-black print:border-2 print:border-black' 
-                            : 'bg-white border-slate-200 text-slate-600 active:bg-slate-100 no-print'}
-                    `}>
-                        <input type="radio" name={name} className="hidden" value={opt} checked={value === opt} onChange={(e) => onChange(e.target.value)} />
-                        {opt}
-                    </label>
+      <main className="max-w-5xl mx-auto px-3 py-6 md:px-4 md:py-8 print:px-0 print:py-0 print:w-full">
+        
+        {/* 1. DATOS GENERALES */}
+        <Section title="Datos Generales y Propietarios" icon={Building2} isOpen={openSections.general} onToggle={() => setOpenSections(p => ({...p, general: !p.general}))}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+                <InputGroup label="Tipo Inmueble">
+                    <RadioOptions name="tipoInmueble" options={['Casa', 'Piso', 'Loft', 'Ático', 'Otro']} value={formData.tipoInmueble} onChange={v => updateField('tipoInmueble', v)} />
+                </InputGroup>
+            </div>
+            <div className="md:col-span-2">
+              <InputGroup label="Dirección Exacta"><input type="text" className="w-full p-3 bg-slate-50 border rounded-lg" value={formData.direccion} onChange={e => updateField('direccion', e.target.value)} /></InputGroup>
+            </div>
+            <InputGroup label="Ref. Catastral"><input type="text" className="w-full p-3 bg-slate-50 border rounded-lg font-mono uppercase" value={formData.refCatastral} onChange={e => updateField('refCatastral', e.target.value)} /></InputGroup>
+            <InputGroup label="Régimen Propiedad"><RadioOptions name="tipoProp" options={['Plena', 'Indiviso', 'Nuda', 'Usufructo']} value={formData.tipoPropiedad} onChange={v => updateField('tipoPropiedad', v)} /></InputGroup>
+            
+            {/* Propietarios */}
+            <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                {['propietario1', 'propietario2'].map((p, i) => (
+                    <div key={p} className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <h4 className="font-bold text-slate-700 text-xs uppercase mb-2">Propietario {i+1}</h4>
+                        <div className="space-y-2">
+                            <input className="w-full p-2 text-sm border rounded" placeholder="Nombre" value={formData[p].nombre} onChange={e => updateNested(p, 'nombre', e.target.value)} />
+                            <div className="flex gap-2">
+                                <input className="w-1/3 p-2 text-sm border rounded" placeholder="NIF" value={formData[p].nif} onChange={e => updateNested(p, 'nif', e.target.value)} />
+                                <input className="w-2/3 p-2 text-sm border rounded" placeholder="Móvil" value={formData[p].movil} onChange={e => updateNested(p, 'movil', e.target.value)} />
+                            </div>
+                            <input className="w-full p-2 text-sm border rounded" placeholder="Email" value={formData[p].email} onChange={e => updateNested(p, 'email', e.target.value)} />
+                        </div>
+                    </div>
                 ))}
             </div>
-        );
+          </div>
+        </Section>
 
-        const TextArea = ({ value, onChange, placeholder, rows = 3 }) => (
-            <textarea 
-                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-y"
-                rows={rows}
-                placeholder={placeholder}
-                value={value}
-                onChange={onChange}
-            />
-        );
-
-        // --- 3. ESTADO INICIAL DE LA APP ---
-        const initialFormState = {
-            tipoInmueble: 'Piso', direccion: '', refCatastral: '',
-            propietario1: { nombre: '', nif: '', email: '', movil: '' },
-            propietario2: { nombre: '', nif: '', email: '', movil: '' },
-            tipoPropiedad: 'Plena',
-            cedula: 'SI', certificadoEnergetico: 'En trámite', 
-            ite: 'NO', fechaIte: '', fechaItePrevista: '',
-            cargas: 'No', notasCargas: '',
-            certificadoDeuda: false, tasacionPrevia: '', valorTasacion: '', licenciasObra: '',
-            ibiCoste: '', residuosCoste: '', gastosComunidad: '', luzAguaCoste: '',
-            estadoGeneral: 'Bueno', humedades: false, 
-            supConstruida: '', supHabitable: '', alturaTecho: '', molduras: false,
-            anioConstruccion: '', ultimaReforma: '', revestimientoSuelo: '',
-            materialConstruccion: 'Hormigón', fachadaTipo: '',
-            carpinteriaExtMarca: '', carpinteriaExtVidrio: '', persianasMotor: false, aislamientoAcustico: 'Normal',
-            carpinteriaIntMaterial: '', puertasAltura: '', sueloRadiante: false,
-            calefaccion: { presencia: false, fuente: 'Gas', sistema: 'Radiadores' },
-            aireAcondicionado: { presencia: false, sistema: 'Split', unidades: '', ubicacion: '' },
-            estadoPlomeria: '', estadoGas: '', calderaTipo: '', calentadorAgua: '',
-            instalacionElectrica: 'Origen', domotica: 'Ninguna', conectividad: false,
-            puertaSeguridad: false, vigilancia: 'No', horarioPorteria: '', 
-            alarma: { perimetral: false, interior: false }, cajaFuerte: false, accesoBiometrico: false,
-            cocina: { medidas: '', nevera: false, vitro: false, gas: false, induccion: false, micro: false, lavavajillas: false, lavadero: 'No', marcasElectro: '', encimeraTipo: '', isla: false },
-            salon: { int: false, ext: true, medidas: '', nota: '' }, 
-            comedor: { int: true, ext: false, medidas: '', nota: '' },
-            habitaciones: [{ id: 1, tipo: 'Doble', int: false, ext: true, armarios: false, medidas: '' }],
-            banos: [{ id: 1, tipo: 'Completo', ducha: true, banera: false, reformado: false, marcas: '', jacuzzi: false }],
-            balcon: { existe: false, medidas: '', orientacion: '' }, 
-            terraza: { existe: false, medidas: '', orientacion: '' },
-            piscina: { presencia: false, tipo: 'Privada', medidas: '', forma: 'Rectangular', agua: 'Cloro' },
-            jardin: { presencia: false, medidas: '', tipo: 'Césped', tipoDesnivel: 'En una sola planta', vistas: '' },
-            parking: { existe: false, tipo: 'Interior', tamano: 'Mediano', mismaFinca: true, cargadorElectrico: false, plazas: '', medidas: '' },
-            trastero: { existe: false, medidas: '', incluido: true },
-            gimnasio: false, cine: false, bodega: false, spa: false, pistaDeportiva: false, 
-            ascensorPrivado: false, ascensorComunitario: false,
-            zonaExclusiva: '', serviciosComunitarios: '',
-            checkDerramas: false, checkDerramasNota: '',
-            checkFondos: false, checkFondosNota: '', // Fondos Comunidad
-            checkHumedadesNota: '', checkEficienciaSolar: '', observaciones: ''
-        };
-
-        function App() {
-            const [user, setUser] = useState(null);
-            const [view, setView] = useState('login');
-            const [valuations, setValuations] = useState([]);
-            const [currentValuation, setCurrentValuation] = useState(null);
-            const [formData, setFormData] = useState(initialFormState);
-            const [isCloudEnabled, setIsCloudEnabled] = useState(false);
-            const [isLoading, setIsLoading] = useState(false);
-            const [isAuthReady, setIsAuthReady] = useState(false);
-
-            const [openSections, setOpenSections] = useState({
-                general: true, legal: false, structure: false, qualities: false,
-                installations: false, distribution: false, exterior: false, 
-                luxury: false, technical: false
-            });
-
-            // 1. Manejo de Auth (Corregido: Espera conexión)
-            useEffect(() => {
-                if (auth) {
-                    const unsubscribe = auth.onAuthStateChanged(u => {
-                        if (u) setIsAuthReady(true);
-                        else auth.signInAnonymously().catch(e => console.warn("Auth Fail", e));
-                    });
-                    return () => unsubscribe();
-                } else {
-                    setIsAuthReady(true);
-                }
-            }, []);
-
-            // 2. Manejo de Datos (Solo carga si hay permisos)
-            useEffect(() => {
-                if (isAuthReady && db && auth && auth.currentUser) {
-                    setIsCloudEnabled(true);
-                    const unsubscribe = db.collection("valoraciones").orderBy("date", "desc")
-                        .onSnapshot(snapshot => {
-                            const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                            setValuations(docs);
-                        }, err => {
-                            console.error("Permisos Error:", err);
-                            setIsCloudEnabled(false);
-                            const local = localStorage.getItem('valuations');
-                            if (local) setValuations(JSON.parse(local));
-                        });
-                    return () => unsubscribe();
-                } else if (isAuthReady) {
-                    const local = localStorage.getItem('valuations');
-                    if (local) setValuations(JSON.parse(local));
-                }
-            }, [isAuthReady]);
-
-            const handleLogin = (u, p) => {
-                if ((u === 'Agustin' && p === 'Maresme123') || (['Euge', 'Adri', 'Natalia'].includes(u) && p === '1234')) {
-                    setUser({ name: u, role: u === 'Agustin' ? 'admin' : 'user' });
-                    setView('dashboard');
-                    return true;
-                }
-                return false;
-            };
-
-            const handleLogout = () => { setUser(null); setView('login'); setFormData(initialFormState); };
-            const startNew = () => { setFormData(initialFormState); setCurrentValuation(null); setView('editor'); window.scrollTo(0,0); };
-            const editVal = (val) => { setFormData(val.data); setCurrentValuation(val); setView('editor'); window.scrollTo(0,0); };
-            
-            const saveValuation = async () => {
-                setIsLoading(true);
-                const newVal = {
-                    creator: user.name,
-                    date: currentValuation?.date || new Date().toLocaleString(),
-                    address: formData.direccion || 'Sin Dirección',
-                    data: formData,
-                    timestamp: Date.now()
-                };
+        {/* 2. LEGAL Y FINANCIERO */}
+        <Section title="Legal y Financiero" icon={FileText} isOpen={openSections.legal} onToggle={() => setOpenSections(p => ({...p, legal: !p.legal}))}>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <InputGroup label="Cédula Habitabilidad"><RadioOptions name="cedula" options={['SI', 'NO', 'En trámite']} value={formData.cedula} onChange={v => updateField('cedula', v)} /></InputGroup>
+                <InputGroup label="Cert. Energético"><RadioOptions name="cee" options={['SI', 'NO', 'En trámite']} value={formData.certificadoEnergetico} onChange={v => updateField('certificadoEnergetico', v)} /></InputGroup>
+                <div className="bg-orange-50 p-3 rounded-lg border border-orange-100">
+                    <InputGroup label="ITE (Inspección Técnica)">
+                        <div className="flex gap-2 mb-2"><RadioOptions name="ite" options={['SI', 'NO']} value={formData.ite} onChange={v => updateField('ite', v)} /></div>
+                        {formData.ite === 'SI' && <input type="text" placeholder="Fecha Actualizada" className="w-full p-2 border rounded text-xs" value={formData.fechaIte} onChange={e => updateField('fechaIte', e.target.value)} />}
+                        {formData.ite === 'NO' && <input type="text" placeholder="Fecha Prevista" className="w-full p-2 border rounded text-xs" value={formData.fechaItePrevista} onChange={e => updateField('fechaItePrevista', e.target.value)} />}
+                    </InputGroup>
+                </div>
                 
-                try {
-                    if (isCloudEnabled) {
-                        if (currentValuation?.id) await db.collection("valoraciones").doc(currentValuation.id).update(newVal);
-                        else await db.collection("valoraciones").add(newVal);
-                    } else {
-                        const updated = currentValuation?.id 
-                            ? valuations.map(v => v.id === currentValuation.id ? { ...newVal, id: currentValuation.id } : v)
-                            : [...valuations, { ...newVal, id: Date.now().toString() }];
-                        setValuations(updated);
-                        localStorage.setItem('valuations', JSON.stringify(updated));
-                    }
-                    setView('dashboard');
-                } catch (e) { alert("Error guardando: " + e.message); } 
-                finally { setIsLoading(false); }
-            };
+                <div className="md:col-span-3 border-t border-slate-100 my-2"></div>
 
-            const deleteValuation = async (id) => {
-                if(!window.confirm('¿Borrar?')) return;
-                if (isCloudEnabled) await db.collection("valoraciones").doc(id).delete();
-                else {
-                    const updated = valuations.filter(v => v.id !== id);
-                    setValuations(updated);
-                    localStorage.setItem('valuations', JSON.stringify(updated));
-                }
-            };
+                <InputGroup label="Cargas / Hipotecas">
+                    <div className="flex gap-2 items-center mb-2">
+                        <span className="text-sm font-bold">¿Existen?</span>
+                        <RadioOptions name="cargas" options={['SI', 'NO']} value={formData.cargas} onChange={v => updateField('cargas', v)} />
+                    </div>
+                    {formData.cargas === 'SI' && <textarea className="w-full p-2 text-sm border rounded" placeholder="Detalle hipotecas, embargos..." value={formData.notasCargas} onChange={e => updateField('notasCargas', e.target.value)} />}
+                </InputGroup>
 
-            const updateField = (f, v) => setFormData(p => ({ ...p, [f]: v }));
-            const updateNested = (p, f, v) => setFormData(prev => ({ ...prev, [p]: { ...prev[p], [f]: v } }));
-            const updateArr = (arrName, id, f, v) => setFormData(p => ({ ...p, [arrName]: p[arrName].map(i => i.id === id ? { ...i, [f]: v } : i) }));
+                <div className="md:col-span-2 space-y-2">
+                    <div className="flex gap-4">
+                        <CheckboxBtn label="Cert. Deuda Cero" checked={formData.certificadoDeuda} onChange={v => updateField('certificadoDeuda', v)} />
+                        <CheckboxBtn label="Licencias Obra" checked={formData.licenciasObra} onChange={v => updateField('licenciasObra', v)} />
+                    </div>
+                    <div className="flex gap-2 items-center bg-slate-50 p-2 rounded border">
+                        <span className="text-xs font-bold uppercase">Tasación Previa:</span>
+                        <input type="text" placeholder="Valor" className="flex-1 bg-transparent outline-none text-sm" value={formData.valorTasacion} onChange={e => updateField('valorTasacion', e.target.value)} />
+                    </div>
+                </div>
 
-            // --- VISTAS ---
-            if (view === 'login') return (
-                <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-                    <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm">
-                        <div className="text-center mb-6">
-                            <div className="bg-blue-600 w-12 h-12 rounded-lg flex items-center justify-center mx-auto mb-2 text-white"><Icons.Home size={24}/></div>
-                            <h1 className="text-2xl font-bold">m realtors</h1>
-                        </div>
-                        <form onSubmit={e => {e.preventDefault(); const u = e.target.user.value; const p = e.target.pass.value; if(!handleLogin(u,p)) alert('Error');}}>
-                            <input name="user" className="w-full p-3 border rounded-lg mb-3" placeholder="Usuario" />
-                            <input name="pass" type="password" className="w-full p-3 border rounded-lg mb-4" placeholder="Clave" />
-                            <button className="w-full bg-slate-900 text-white p-3 rounded-lg font-bold">Entrar</button>
-                        </form>
-                        <div className="mt-4 text-center text-xs text-slate-400">
-                            {isCloudEnabled ? <span className="text-green-500 font-bold">● Cloud Activo</span> : <span className="text-orange-500">● Modo Local</span>}
+                <div className="md:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-2 mt-2 bg-blue-50 p-3 rounded-xl border border-blue-100">
+                    <InputGroup label="IBI (Anual)"><input type="text" className="w-full p-2 text-sm border rounded" value={formData.ibiCoste} onChange={e => updateField('ibiCoste', e.target.value)} /></InputGroup>
+                    <InputGroup label="Residuos"><input type="text" className="w-full p-2 text-sm border rounded" value={formData.residuosCoste} onChange={e => updateField('residuosCoste', e.target.value)} /></InputGroup>
+                    <InputGroup label="Comunidad (Mes)"><input type="text" className="w-full p-2 text-sm border rounded" value={formData.gastosComunidad} onChange={e => updateField('gastosComunidad', e.target.value)} /></InputGroup>
+                    <InputGroup label="Luz/Agua (Med)"><input type="text" className="w-full p-2 text-sm border rounded" value={formData.luzAguaCoste} onChange={e => updateField('luzAguaCoste', e.target.value)} /></InputGroup>
+                </div>
+            </div>
+        </Section>
+
+        {/* 3. ESTRUCTURA Y CALIDADES (Lujo + Info Adri) */}
+        <Section title="Estructura y Calidades" icon={Ruler} isOpen={openSections.structure} onToggle={() => setOpenSections(p => ({...p, structure: !p.structure}))}>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <InputGroup label="Año Const."><input type="number" className="w-full p-2 border rounded" value={formData.anioConstruccion} onChange={e => updateField('anioConstruccion', e.target.value)} /></InputGroup>
+                <InputGroup label="Última Reforma"><input type="text" className="w-full p-2 border rounded" value={formData.ultimaReforma} onChange={e => updateField('ultimaReforma', e.target.value)} /></InputGroup>
+                <InputGroup label="Sup. Construida"><input type="number" className="w-full p-2 border rounded" value={formData.supConstruida} onChange={e => updateField('supConstruida', e.target.value)} /></InputGroup>
+                <InputGroup label="Sup. Habitable"><input type="number" className="w-full p-2 border rounded" value={formData.supHabitable} onChange={e => updateField('supHabitable', e.target.value)} /></InputGroup>
+                
+                <div className="md:col-span-2 lg:col-span-4 border-t my-2"></div>
+                
+                {/* Detalles Constructivos (Info Adri) */}
+                <InputGroup label="Material Paredes"><RadioOptions name="matPar" options={['Hormigón', 'Pladur', 'Mixto']} value={formData.materialConstruccion} onChange={v => updateField('materialConstruccion', v)} /></InputGroup>
+                <InputGroup label="Estado General"><select className="w-full p-2 border rounded bg-white" value={formData.estadoGeneral} onChange={e => updateField('estadoGeneral', e.target.value)}><option>Excelente</option><option>Muy Bueno</option><option>Bueno</option><option>A Reformar</option></select></InputGroup>
+                <InputGroup label="Altura Techos"><input type="text" className="w-full p-2 border rounded" placeholder="ej. 3.20m" value={formData.alturaTecho} onChange={e => updateField('alturaTecho', e.target.value)} /></InputGroup>
+                <div className="flex items-end"><CheckboxBtn label="Molduras" checked={formData.molduras} onChange={v => updateField('molduras', v)} /></div>
+
+                {/* Calidades Lujo */}
+                <div className="md:col-span-2 lg:col-span-4 bg-slate-50 p-4 rounded-xl border border-slate-200 mt-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="col-span-3"><h4 className="font-bold text-slate-700 uppercase text-xs">Acabados Premium</h4></div>
+                    <InputGroup label="Fachada (Revestimiento)"><input type="text" placeholder="Piedra, Mármol..." className="w-full p-2 border rounded text-sm" value={formData.fachadaTipo} onChange={e => updateField('fachadaTipo', e.target.value)} /></InputGroup>
+                    <InputGroup label="Suelos (Material)"><input type="text" placeholder="Parquet, Mármol..." className="w-full p-2 border rounded text-sm" value={formData.revestimientoSuelo} onChange={e => updateField('revestimientoSuelo', e.target.value)} /></InputGroup>
+                    <InputGroup label="Puertas Int. (Altura)"><input type="text" placeholder="Suelo a techo..." className="w-full p-2 border rounded text-sm" value={formData.puertasAltura} onChange={e => updateField('puertasAltura', e.target.value)} /></InputGroup>
+                    
+                    <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-3 border-slate-200">
+                        <InputGroup label="Ventanas (Marca)"><input type="text" placeholder="Technal, Schüco..." className="w-full p-2 border rounded text-sm" value={formData.carpinteriaExtMarca} onChange={e => updateField('carpinteriaExtMarca', e.target.value)} /></InputGroup>
+                        <InputGroup label="Vidrio"><input type="text" placeholder="Doble, Triple, UV..." className="w-full p-2 border rounded text-sm" value={formData.carpinteriaExtVidrio} onChange={e => updateField('carpinteriaExtVidrio', e.target.value)} /></InputGroup>
+                        <div className="flex gap-2 items-end">
+                            <CheckboxBtn label="Persianas Motor" checked={formData.persianasMotor} onChange={v => updateField('persianasMotor', v)} />
+                            <CheckboxBtn label="Suelo Radiante" checked={formData.sueloRadiante} onChange={v => updateField('sueloRadiante', v)} />
                         </div>
                     </div>
                 </div>
-            );
+            </div>
+        </Section>
 
-            if (view === 'dashboard') return (
-                <div className="min-h-screen bg-slate-100 p-4">
-                    <div className="max-w-4xl mx-auto">
-                        <div className="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm">
-                            <div><h1 className="text-xl font-bold">Hola, {user.name}</h1><p className="text-xs text-slate-500">{valuations.length} Valoraciones</p></div>
-                            <button onClick={handleLogout} className="p-2 bg-slate-100 rounded-full"><Icons.LogOut size={20}/></button>
+        {/* 4. INSTALACIONES Y TECNOLOGÍA (Detalle Docs) */}
+        <Section title="Instalaciones y Tecnología" icon={Zap} isOpen={openSections.installations} onToggle={() => setOpenSections(p => ({...p, installations: !p.installations}))}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* Climatización */}
+                <div className="p-4 bg-orange-50 border border-orange-100 rounded-xl space-y-3">
+                    <div className="flex justify-between items-center"><h4 className="font-bold text-orange-900 flex items-center gap-2"><Thermometer size={16}/> Calefacción</h4><CheckboxBtn label="SI" checked={formData.calefaccion.presencia} onChange={v => updateNested('calefaccion', 'presencia', v)} /></div>
+                    {formData.calefaccion.presencia && (
+                        <>
+                            <InputGroup label="Fuente"><RadioOptions name="calFue" options={['Gas', 'Eléctrica', 'Solar', 'Otra']} value={formData.calefaccion.fuente} onChange={v => updateNested('calefaccion', 'fuente', v)} /></InputGroup>
+                            <InputGroup label="Sistema"><RadioOptions name="calSys" options={['Radiadores', 'Suelo', 'Bomba', 'Ductos']} value={formData.calefaccion.sistema} onChange={v => updateNested('calefaccion', 'sistema', v)} /></InputGroup>
+                        </>
+                    )}
+                </div>
+
+                <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl space-y-3">
+                    <div className="flex justify-between items-center"><h4 className="font-bold text-blue-900 flex items-center gap-2"><Zap size={16}/> Aire Acondicionado</h4><CheckboxBtn label="SI" checked={formData.aireAcondicionado.presencia} onChange={v => updateNested('aireAcondicionado', 'presencia', v)} /></div>
+                    {formData.aireAcondicionado.presencia && (
+                        <>
+                            <InputGroup label="Sistema"><RadioOptions name="acSys" options={['Split', 'Conductos', 'Central']} value={formData.aireAcondicionado.sistema} onChange={v => updateNested('aireAcondicionado', 'sistema', v)} /></InputGroup>
+                            <InputGroup label="Ubicación / Unidades"><input type="text" className="w-full p-2 text-sm border rounded" value={formData.aireAcondicionado.ubicacion} onChange={e => updateNested('aireAcondicionado', 'ubicacion', e.target.value)} /></InputGroup>
+                        </>
+                    )}
+                </div>
+
+                {/* Info Adri Checks Técnicos */}
+                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <InputGroup label="Estado Plomería / Gas"><input type="text" placeholder="Estado tuberías..." className="w-full p-2 text-sm border rounded" value={formData.estadoPlomeria} onChange={e => updateField('estadoPlomeria', e.target.value)} /></InputGroup>
+                    <InputGroup label="Caldera / Calentador"><input type="text" placeholder="Marca, capacidad, calidad..." className="w-full p-2 text-sm border rounded" value={formData.calderaTipo} onChange={e => updateField('calderaTipo', e.target.value)} /></InputGroup>
+                    <InputGroup label="Instalación Eléctrica"><RadioOptions name="elec" options={['Origen', 'Reformada']} value={formData.instalacionElectrica} onChange={v => updateField('instalacionElectrica', v)} /></InputGroup>
+                </div>
+
+                {/* Domótica y Seguridad (Doc Mejoras) */}
+                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="border p-4 rounded-xl">
+                        <h4 className="font-bold text-slate-700 mb-2 flex gap-2"><Lock size={16}/> Seguridad</h4>
+                        <div className="flex flex-wrap gap-2">
+                            <CheckboxBtn label="Puerta Blindada" checked={formData.puertaSeguridad} onChange={v => updateField('puertaSeguridad', v)} />
+                            <CheckboxBtn label="Alarma Perim." checked={formData.alarma.perimetral} onChange={v => updateNested('alarma', 'perimetral', v)} />
+                            <CheckboxBtn label="Alarma Int." checked={formData.alarma.interior} onChange={v => updateNested('alarma', 'interior', v)} />
+                            <CheckboxBtn label="Caja Fuerte" checked={formData.cajaFuerte} onChange={v => updateField('cajaFuerte', v)} />
+                            <CheckboxBtn label="Biométrico" checked={formData.accesoBiometrico} onChange={v => updateField('accesoBiometrico', v)} />
                         </div>
-                        <button onClick={startNew} className="w-full bg-slate-900 text-white p-4 rounded-xl font-bold shadow-lg mb-4 flex items-center justify-center gap-2"><Icons.Plus size={20}/> Nueva Valoración</button>
-                        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-                            {valuations.map(v => (
-                                <div key={v.id} onClick={() => editVal(v)} className="p-4 border-b hover:bg-slate-50 cursor-pointer flex justify-between items-center">
-                                    <div><h3 className="font-bold">{v.address}</h3><p className="text-xs text-slate-500">{v.date} • {v.creator}</p></div>
-                                    <button onClick={e=>{e.stopPropagation(); deleteValuation(v.id)}} className="text-slate-300 hover:text-red-500"><Icons.Trash2/></button>
+                        <div className="mt-2 flex gap-2">
+                            <InputGroup label="Vigilancia" className="w-1/2"><RadioOptions name="vig" options={['No', '12h', '24h']} value={formData.vigilancia} onChange={v => updateField('vigilancia', v)} /></InputGroup>
+                            <InputGroup label="Horario Portería" className="w-1/2"><input type="text" className="w-full p-2 border rounded text-sm" value={formData.horarioPorteria} onChange={e => updateField('horarioPorteria', e.target.value)} /></InputGroup>
+                        </div>
+                    </div>
+                    <div className="border p-4 rounded-xl">
+                        <h4 className="font-bold text-slate-700 mb-2">Tecnología</h4>
+                        <InputGroup label="Domótica"><input type="text" placeholder="Luces, clima, voz..." className="w-full p-2 border rounded text-sm" value={formData.domotica} onChange={e => updateField('domotica', e.target.value)} /></InputGroup>
+                        <div className="mt-2"><CheckboxBtn label="Fibra Óptica (Todas estancias)" checked={formData.conectividad} onChange={v => updateField('conectividad', v)} /></div>
+                    </div>
+                </div>
+
+            </div>
+        </Section>
+
+        {/* 5. DISTRIBUCIÓN INTERIOR */}
+        <Section title="Distribución Interior" icon={Home} isOpen={openSections.distribution} onToggle={() => setOpenSections(p => ({...p, distribution: !p.distribution}))}>
+            
+            {/* Zonas Comunes */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div className="p-3 border rounded-lg bg-slate-50">
+                    <h4 className="font-bold text-slate-700 mb-2 flex items-center gap-2"><Sofa size={16}/> Salón</h4>
+                    <div className="flex gap-2 mb-2">
+                        <InputGroup label="Interior"><CheckboxBtn label="SI" checked={formData.salon.int} onChange={v => updateNested('salon', 'int', v)} /></InputGroup>
+                        <InputGroup label="Exterior"><CheckboxBtn label="SI" checked={formData.salon.ext} onChange={v => updateNested('salon', 'ext', v)} /></InputGroup>
+                        <InputGroup label="Medidas (m²)"><input type="number" className="w-full p-2 border rounded text-sm" value={formData.salon.medidas} onChange={e => updateNested('salon', 'medidas', e.target.value)} /></InputGroup>
+                    </div>
+                    <InputGroup label="Nota"><input type="text" placeholder="Detalle salón..." className="w-full p-2 border rounded text-xs" value={formData.salon.nota} onChange={e => updateNested('salon', 'nota', e.target.value)} /></InputGroup>
+                </div>
+                <div className="p-3 border rounded-lg bg-slate-50">
+                    <h4 className="font-bold text-slate-700 mb-2 flex items-center gap-2"><Utensils size={16}/> Comedor</h4>
+                    <div className="flex gap-2 mb-2">
+                        <InputGroup label="Interior"><CheckboxBtn label="SI" checked={formData.comedor.int} onChange={v => updateNested('comedor', 'int', v)} /></InputGroup>
+                        <InputGroup label="Exterior"><CheckboxBtn label="SI" checked={formData.comedor.ext} onChange={v => updateNested('comedor', 'ext', v)} /></InputGroup>
+                        <InputGroup label="Medidas (m²)"><input type="number" className="w-full p-2 border rounded text-sm" value={formData.comedor.medidas} onChange={e => updateNested('comedor', 'medidas', e.target.value)} /></InputGroup>
+                    </div>
+                    <InputGroup label="Nota"><input type="text" placeholder="Detalle comedor..." className="w-full p-2 border rounded text-xs" value={formData.comedor.nota} onChange={e => updateNested('comedor', 'nota', e.target.value)} /></InputGroup>
+                </div>
+            </div>
+
+            {/* Cocina Detallada (Doc 2) */}
+            <div className="p-4 border rounded-xl bg-white mb-6 shadow-sm">
+                <h4 className="font-bold text-slate-700 mb-3 uppercase text-sm">Cocina (Electrodomésticos y Acabados)</h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                    <InputGroup label="Medidas"><input type="number" className="w-full p-2 border rounded" value={formData.cocina.medidas} onChange={e => updateNested('cocina', 'medidas', e.target.value)} /></InputGroup>
+                    <InputGroup label="Marcas (Gaggenau...)"><input type="text" className="w-full p-2 border rounded" value={formData.cocina.marcasElectro} onChange={e => updateNested('cocina', 'marcasElectro', e.target.value)} /></InputGroup>
+                    <InputGroup label="Encimera (Silestone...)"><input type="text" className="w-full p-2 border rounded" value={formData.cocina.encimeraTipo} onChange={e => updateNested('cocina', 'encimeraTipo', e.target.value)} /></InputGroup>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <CheckboxBtn label="Nevera" checked={formData.cocina.nevera} onChange={v => updateNested('cocina', 'nevera', v)} />
+                    <CheckboxBtn label="Vitro" checked={formData.cocina.vitro} onChange={v => updateNested('cocina', 'vitro', v)} />
+                    <CheckboxBtn label="Inducción" checked={formData.cocina.induccion} onChange={v => updateNested('cocina', 'induccion', v)} />
+                    <CheckboxBtn label="Gas" checked={formData.cocina.gas} onChange={v => updateNested('cocina', 'gas', v)} />
+                    <CheckboxBtn label="Micro" checked={formData.cocina.micro} onChange={v => updateNested('cocina', 'micro', v)} />
+                    <CheckboxBtn label="Lavavajillas" checked={formData.cocina.lavavajillas} onChange={v => updateNested('cocina', 'lavavajillas', v)} />
+                    <CheckboxBtn label="Isla" checked={formData.cocina.isla} onChange={v => updateNested('cocina', 'isla', v)} />
+                </div>
+                <div className="mt-3">
+                    <InputGroup label="Lavadero"><RadioOptions name="lav" options={['No', 'Sí', 'Integrado', 'Separado']} value={formData.cocina.lavadero} onChange={v => updateNested('cocina', 'lavadero', v)} /></InputGroup>
+                </div>
+            </div>
+
+            {/* Habitaciones Dinámicas */}
+            <div className="mb-6">
+                <div className="flex justify-between items-center mb-2">
+                    <h4 className="font-bold text-slate-700">Habitaciones</h4>
+                    <button onClick={() => setFormData(p => ({...p, habitaciones: [...p.habitaciones, { id: Date.now(), tipo: 'Doble', int: false, ext: true, armarios: false, medidas: '' }]}))} className="text-blue-600 text-sm font-bold print:hidden">+ Añadir</button>
+                </div>
+                {formData.habitaciones.map((h, i) => (
+                    <div key={h.id} className="grid grid-cols-12 gap-2 mb-2 bg-slate-50 p-2 rounded items-center">
+                        <span className="col-span-1 font-bold text-slate-500">#{i+1}</span>
+                        <div className="col-span-3"><select className="w-full p-1 bg-white border rounded text-sm" value={h.tipo} onChange={e => updateArr('habitaciones', h.id, 'tipo', e.target.value)}><option>Doble</option><option>Individual</option><option>Suite</option></select></div>
+                        <div className="col-span-2 flex gap-1"><CheckboxBtn label="Ext" checked={h.ext} onChange={v => updateArr('habitaciones', h.id, 'ext', v)} /></div>
+                        <div className="col-span-3 flex gap-1"><CheckboxBtn label="Armarios" checked={h.armarios} onChange={v => updateArr('habitaciones', h.id, 'armarios', v)} /></div>
+                        <div className="col-span-2"><input type="number" placeholder="m²" className="w-full p-1 border rounded text-sm text-center" value={h.medidas} onChange={e => updateArr('habitaciones', h.id, 'medidas', e.target.value)} /></div>
+                        <div className="col-span-1 text-right"><button onClick={() => setFormData(p => ({...p, habitaciones: p.habitaciones.filter(x => x.id !== h.id)}))} className="text-red-400 print:hidden"><Trash2 size={16}/></button></div>
+                    </div>
+                ))}
+            </div>
+
+             {/* Baños Dinámicos */}
+             <div>
+                <div className="flex justify-between items-center mb-2">
+                    <h4 className="font-bold text-slate-700"><Bath size={16} className="inline mr-2"/>Baños</h4>
+                    <button onClick={() => setFormData(p => ({...p, banos: [...p.banos, { id: Date.now(), tipo: 'Completo', ducha: true, banera: false, reformado: false, marcas: '', jacuzzi: false }]}))} className="text-blue-600 text-sm font-bold print:hidden">+ Añadir</button>
+                </div>
+                {formData.banos.map((b, i) => (
+                    <div key={b.id} className="p-3 bg-slate-50 rounded mb-2 border">
+                        <div className="flex justify-between mb-2">
+                            <span className="font-bold text-slate-500 text-xs">Baño #{i+1}</span>
+                            <button onClick={() => setFormData(p => ({...p, banos: p.banos.filter(x => x.id !== b.id)}))} className="text-red-400 print:hidden"><Trash2 size={14}/></button>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mb-2">
+                            <select className="p-1 border rounded text-sm" value={b.tipo} onChange={e => updateArr('banos', b.id, 'tipo', e.target.value)}><option>Completo</option><option>Aseo</option></select>
+                            <CheckboxBtn label="Ducha" checked={b.ducha} onChange={v => updateArr('banos', b.id, 'ducha', v)} />
+                            <CheckboxBtn label="Bañera" checked={b.banera} onChange={v => updateArr('banos', b.id, 'banera', v)} />
+                            <CheckboxBtn label="Jacuzzi" checked={b.jacuzzi} onChange={v => updateArr('banos', b.id, 'jacuzzi', v)} />
+                        </div>
+                        <InputGroup label="Marcas / Grifería"><input type="text" placeholder="Hansgrohe, Roca..." className="w-full p-1 border rounded text-sm" value={b.marcas} onChange={e => updateArr('banos', b.id, 'marcas', e.target.value)} /></InputGroup>
+                    </div>
+                ))}
+            </div>
+        </Section>
+
+        {/* 6. EXTERIOR Y LUJO (Doc 2 Detallado) */}
+        <Section title="Exterior y Lujo" icon={Trees} isOpen={openSections.exterior} onToggle={() => setOpenSections(p => ({...p, exterior: !p.exterior}))}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* Piscina Detallada */}
+                <div className="p-4 border rounded-xl bg-blue-50 border-blue-100">
+                    <div className="flex justify-between items-center mb-2">
+                        <h4 className="font-bold text-blue-900 flex items-center gap-2"><Droplet size={16}/> Piscina</h4>
+                        <CheckboxBtn label="SI" checked={formData.piscina.presencia} onChange={v => updateNested('piscina', 'presencia', v)} />
+                    </div>
+                    {formData.piscina.presencia && (
+                        <div className="space-y-2">
+                             <InputGroup label="Tipo"><RadioOptions name="poolType" options={['Privada', 'Comunitaria']} value={formData.piscina.tipo} onChange={v => updateNested('piscina', 'tipo', v)} /></InputGroup>
+                             <div className="flex gap-2">
+                                <InputGroup label="Medidas"><input type="text" className="w-full p-2 border rounded text-sm" value={formData.piscina.medidas} onChange={e => updateNested('piscina', 'medidas', e.target.value)} /></InputGroup>
+                                <InputGroup label="Forma"><input type="text" placeholder="Rectangular, Riñón..." className="w-full p-2 border rounded text-sm" value={formData.piscina.forma} onChange={e => updateNested('piscina', 'forma', e.target.value)} /></InputGroup>
+                             </div>
+                             <InputGroup label="Agua"><RadioOptions name="poolWater" options={['Cloro', 'Salina', 'Natural']} value={formData.piscina.agua} onChange={v => updateNested('piscina', 'agua', v)} /></InputGroup>
+                        </div>
+                    )}
+                </div>
+
+                {/* Jardín Detallado */}
+                <div className="p-4 border rounded-xl bg-green-50 border-green-100">
+                    <div className="flex justify-between items-center mb-2">
+                        <h4 className="font-bold text-green-900 flex items-center gap-2"><Trees size={16}/> Jardín</h4>
+                        <CheckboxBtn label="SI" checked={formData.jardin.presencia} onChange={v => updateNested('jardin', 'presencia', v)} />
+                    </div>
+                    {formData.jardin.presencia && (
+                        <div className="space-y-2">
+                            <InputGroup label="Medidas"><input type="text" className="w-full p-2 border rounded text-sm" value={formData.jardin.medidas} onChange={e => updateNested('jardin', 'medidas', e.target.value)} /></InputGroup>
+                            <InputGroup label="Tipo/Desnivel"><select className="w-full p-2 border rounded text-sm" value={formData.jardin.tipoDesnivel} onChange={e => updateNested('jardin', 'tipoDesnivel', e.target.value)}><option>En una sola planta</option><option>Desnivel</option><option>Escalonado</option></select></InputGroup>
+                            <InputGroup label="Estilo"><input type="text" placeholder="Césped, Pavimentado, Huerto..." className="w-full p-2 border rounded text-sm" value={formData.jardin.tipo} onChange={e => updateNested('jardin', 'tipo', e.target.value)} /></InputGroup>
+                            <InputGroup label="Vistas"><input type="text" placeholder="Mar, Montaña..." className="w-full p-2 border rounded text-sm" value={formData.jardin.vistas} onChange={e => updateNested('jardin', 'vistas', e.target.value)} /></InputGroup>
+                        </div>
+                    )}
+                </div>
+
+                {/* Extras Lujo */}
+                <div className="md:col-span-2 p-4 border rounded-xl bg-slate-50">
+                    <h4 className="font-bold text-slate-700 mb-2 flex items-center gap-2"><Star size={16}/> Extras Lifestyle & Entorno</h4>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        <CheckboxBtn label="Gimnasio" checked={formData.gimnasio} onChange={v => updateField('gimnasio', v)} />
+                        <CheckboxBtn label="Cine" checked={formData.cine} onChange={v => updateField('cine', v)} />
+                        <CheckboxBtn label="Bodega" checked={formData.bodega} onChange={v => updateField('bodega', v)} />
+                        <CheckboxBtn label="Spa" checked={formData.spa} onChange={v => updateField('spa', v)} />
+                        <CheckboxBtn label="Pista Deportiva" checked={formData.pistaDeportiva} onChange={v => updateField('pistaDeportiva', v)} />
+                        <CheckboxBtn label="Ascensor Privado" checked={formData.ascensorPrivado} onChange={v => updateField('ascensorPrivado', v)} />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <InputGroup label="Exclusividad Zona / Barrio"><input type="text" className="w-full p-2 border rounded text-sm" value={formData.zonaExclusiva} onChange={e => updateField('zonaExclusiva', e.target.value)} /></InputGroup>
+                        <InputGroup label="Servicios Comunitarios (Club, Seguridad 24h)"><input type="text" className="w-full p-2 border rounded text-sm" value={formData.serviciosComunitarios} onChange={e => updateField('serviciosComunitarios', e.target.value)} /></InputGroup>
+                    </div>
+                </div>
+
+                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+                     {/* Parking */}
+                     <div className="p-3 border rounded-lg">
+                        <div className="flex justify-between mb-2">
+                             <h4 className="font-bold text-slate-700 text-sm">Parking</h4>
+                             <CheckboxBtn label="SI" checked={formData.parking.existe} onChange={v => updateNested('parking', 'existe', v)} />
+                        </div>
+                        {formData.parking.existe && (
+                            <div className="space-y-2">
+                                <InputGroup label="Ubicación"><RadioOptions name="parkType" options={['Interior', 'Exterior']} value={formData.parking.tipo} onChange={v => updateNested('parking', 'tipo', v)} /></InputGroup>
+                                <div className="flex gap-2">
+                                    <InputGroup label="Plazas" className="w-1/2"><input type="text" className="w-full p-1 border rounded" value={formData.parking.plazas} onChange={e => updateNested('parking', 'plazas', e.target.value)} /></InputGroup>
+                                    <InputGroup label="Medidas" className="w-1/2"><input type="text" className="w-full p-1 border rounded" value={formData.parking.medidas} onChange={e => updateNested('parking', 'medidas', e.target.value)} /></InputGroup>
                                 </div>
-                            ))}
-                            {valuations.length===0 && <div className="p-8 text-center text-slate-400">Sin valoraciones</div>}
-                        </div>
-                    </div>
-                </div>
-            );
-
-            // --- VISTA EDITOR ---
-            return (
-                <div className="min-h-screen bg-slate-100 pb-20 print:bg-white print:pb-0 font-sans text-slate-900">
-                    <header className="sticky top-0 z-50 bg-slate-900 text-white shadow-lg no-print">
-                        <div className="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
-                            <button onClick={() => setView('dashboard')} className="text-slate-400"><Icons.ChevronDown className="rotate-90"/></button>
-                            <div className="text-center"><h1 className="font-bold">Editor</h1><p className="text-[10px] text-slate-400">{formData.direccion || 'Nueva'}</p></div>
-                            <div className="flex gap-2">
-                                <button onClick={saveValuation} className="bg-green-600 p-2 rounded text-white flex gap-1 items-center"><Icons.Save size={18}/> {isLoading ? '...' : ''}</button>
-                                <button onClick={() => window.print()} className="bg-blue-600 p-2 rounded text-white"><Icons.Printer size={18}/></button>
+                                <CheckboxBtn label="Cargador Eléctrico" checked={formData.parking.cargadorElectrico} onChange={v => updateNested('parking', 'cargadorElectrico', v)} />
+                                <CheckboxBtn label="Misma Finca" checked={formData.parking.mismaFinca} onChange={v => updateNested('parking', 'mismaFinca', v)} />
                             </div>
-                        </div>
-                    </header>
+                        )}
+                     </div>
 
-                    <div className="hidden print:block mb-6 pt-4 border-b-4 border-slate-900 pb-4">
-                        <div className="flex justify-between items-end">
-                            <div><h1 className="text-3xl font-black uppercase tracking-widest text-slate-900">Valoración</h1><p className="text-slate-500 text-sm">m realtors | Agente: {user?.name}</p></div>
-                            <div className="text-right"><p className="text-lg font-bold">{formData.direccion}</p><p className="text-xs text-slate-400">{currentValuation?.date}</p></div>
+                     {/* Trastero y Balcón */}
+                     <div className="p-3 border rounded-lg space-y-3">
+                        <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold w-20">Trastero</span>
+                            <CheckboxBtn label="SI" checked={formData.trastero.existe} onChange={v => updateNested('trastero', 'existe', v)} />
+                            {formData.trastero.existe && <input type="text" placeholder="m²" className="w-16 p-1 border rounded" value={formData.trastero.medidas} onChange={e => updateNested('trastero', 'medidas', e.target.value)} />}
                         </div>
-                    </div>
+                        <div className="flex items-center gap-2">
+                             <span className="text-sm font-bold w-20">Balcón</span>
+                             <CheckboxBtn label="SI" checked={formData.balcon.existe} onChange={v => updateNested('balcon', 'existe', v)} />
+                             {formData.balcon.existe && <input type="text" placeholder="m²" className="w-16 p-1 border rounded" value={formData.balcon.medidas} onChange={e => updateNested('balcon', 'medidas', e.target.value)} />}
+                        </div>
+                        <div className="flex items-center gap-2">
+                             <span className="text-sm font-bold w-20">Terraza</span>
+                             <CheckboxBtn label="SI" checked={formData.terraza.existe} onChange={v => updateNested('terraza', 'existe', v)} />
+                             {formData.terraza.existe && <input type="text" placeholder="m²" className="w-16 p-1 border rounded" value={formData.terraza.medidas} onChange={e => updateNested('terraza', 'medidas', e.target.value)} />}
+                        </div>
+                     </div>
+                </div>
+            </div>
+        </Section>
 
-                    <main className="max-w-5xl mx-auto px-3 py-6 md:px-4 md:py-8 print:w-full">
+        {/* 7. CHECKLIST TÉCNICO */}
+        <Section title="Checklist Técnico" icon={CheckSquare} isOpen={openSections.technical} onToggle={() => setOpenSections(p => ({...p, technical: !p.technical}))}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+                    <h4 className="font-bold text-yellow-900 mb-2 flex items-center gap-2"><Shield size={16}/> Estado Comunidad</h4>
+                    <div className="space-y-4">
+                        {/* Derramas */}
+                        <div>
+                            <div className="flex items-center gap-2 justify-between mb-1">
+                                <span className="text-sm font-medium">¿Derramas Previstas (ITE)?</span>
+                                <CheckboxBtn label="SI" checked={formData.checkDerramas} onChange={v => updateField('checkDerramas', v)} />
+                            </div>
+                            <textarea className="w-full p-2 text-xs border rounded bg-white" placeholder="Detalle derramas..." rows={2} value={formData.checkDerramasNota} onChange={e => updateField('checkDerramasNota', e.target.value)} />
+                        </div>
                         
-                        <Section title="Datos Generales" iconName="Building2" isOpen={openSections.general} onToggle={() => setOpenSections(p => ({...p, general: !p.general}))}>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <InputGroup label="Tipo Inmueble"><RadioOptions name="tipoInmueble" options={['Casa', 'Piso', 'Loft', 'Ático', 'Otro']} value={formData.tipoInmueble} onChange={v => updateField('tipoInmueble', v)} /></InputGroup>
-                                <InputGroup label="Dirección"><input type="text" className="w-full p-2 border rounded" value={formData.direccion} onChange={e => updateField('direccion', e.target.value)} /></InputGroup>
-                                <InputGroup label="Ref. Catastral"><input type="text" className="w-full p-2 border rounded font-mono uppercase" value={formData.refCatastral} onChange={e => updateField('refCatastral', e.target.value)} /></InputGroup>
+                        {/* Fondos Comunidad (Nuevo) */}
+                        <div className="pt-3 border-t border-yellow-200">
+                             <div className="flex items-center gap-2 justify-between mb-1">
+                                <span className="text-sm font-medium">¿Fondos Disponibles?</span>
+                                <CheckboxBtn label="SI" checked={formData.checkFondos} onChange={v => updateField('checkFondos', v)} />
                             </div>
-                        </Section>
+                            <textarea className="w-full p-2 text-xs border rounded bg-white" placeholder="Nota sobre fondos..." rows={2} value={formData.checkFondosNota} onChange={e => updateField('checkFondosNota', e.target.value)} />
+                        </div>
+                    </div>
+                 </div>
 
-                        <Section title="Checklist Técnico" iconName="CheckSquare" isOpen={openSections.technical} onToggle={() => setOpenSections(p => ({...p, technical: !p.technical}))}>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
-                                    <h4 className="font-bold text-yellow-900 mb-2">Estado Comunidad</h4>
-                                    <div className="space-y-4">
-                                        <div>
-                                            <div className="flex justify-between mb-1"><span className="text-sm font-medium">¿Derramas (ITE)?</span><CheckboxBtn label="SI" checked={formData.checkDerramas} onChange={v => updateField('checkDerramas', v)} /></div>
-                                            <textarea className="w-full p-2 text-xs border rounded bg-white" placeholder="Detalle derramas..." rows={2} value={formData.checkDerramasNota} onChange={e => updateField('checkDerramasNota', e.target.value)} />
-                                        </div>
-                                        <div className="pt-3 border-t border-yellow-200">
-                                            <div className="flex justify-between mb-1"><span className="text-sm font-medium">¿Fondos Disponibles?</span><CheckboxBtn label="SI" checked={formData.checkFondos} onChange={v => updateField('checkFondos', v)} /></div>
-                                            <textarea className="w-full p-2 text-xs border rounded bg-white" placeholder="Nota sobre fondos..." rows={2} value={formData.checkFondosNota} onChange={e => updateField('checkFondosNota', e.target.value)} />
-                                        </div>
-                                    </div>
-                                </div>
-                                <InputGroup label="Observaciones"><TextArea value={formData.observaciones} onChange={e => updateField('observaciones', e.target.value)} placeholder="Resumen valoración..." rows={6} /></InputGroup>
-                            </div>
-                        </Section>
+                 <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
+                     <h4 className="font-bold text-slate-800 mb-2">Inspecciones Físicas</h4>
+                     <div className="space-y-3">
+                        <div className="flex items-center gap-2 justify-between">
+                            <span className="text-sm font-medium">Humedades Visibles</span>
+                            <CheckboxBtn label="SI" checked={formData.humedades} onChange={v => updateField('humedades', v)} />
+                        </div>
+                        <InputGroup label="Eficiencia Solar (Orientación para Placas)">
+                            <input type="text" className="w-full p-2 border rounded text-sm" value={formData.checkEficienciaSolar} onChange={e => updateField('checkEficienciaSolar', e.target.value)} />
+                        </InputGroup>
+                     </div>
+                 </div>
+            </div>
+            
+            <div className="mt-4">
+                <InputGroup label="Observaciones Finales / Valoración">
+                    <TextArea value={formData.observaciones} onChange={e => updateField('observaciones', e.target.value)} placeholder="Resumen de la valoración, puntos fuertes y débiles..." rows={5} />
+                </InputGroup>
+            </div>
+        </Section>
 
-                        <Section title="Distribución" iconName="Home" isOpen={openSections.distribution} onToggle={() => setOpenSections(p => ({...p, distribution: !p.distribution}))}>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                <div className="p-3 border rounded-lg bg-slate-50">
-                                    <h4 className="font-bold text-slate-700 mb-2">Salón</h4>
-                                    <div className="flex gap-2 mb-2"><InputGroup label="Int"><CheckboxBtn label="SI" checked={formData.salon.int} onChange={v => updateNested('salon', 'int', v)} /></InputGroup><InputGroup label="Medidas"><input type="number" className="w-full p-2 border rounded" value={formData.salon.medidas} onChange={e => updateNested('salon', 'medidas', e.target.value)} /></InputGroup></div>
-                                    <InputGroup label="Nota"><input className="w-full p-2 border rounded text-xs" placeholder="Detalle salón..." value={formData.salon.nota} onChange={e => updateNested('salon', 'nota', e.target.value)} /></InputGroup>
-                                </div>
-                                <div className="p-3 border rounded-lg bg-slate-50">
-                                    <h4 className="font-bold text-slate-700 mb-2">Comedor</h4>
-                                    <div className="flex gap-2 mb-2"><InputGroup label="Int"><CheckboxBtn label="SI" checked={formData.comedor.int} onChange={v => updateNested('comedor', 'int', v)} /></InputGroup><InputGroup label="Medidas"><input type="number" className="w-full p-2 border rounded" value={formData.comedor.medidas} onChange={e => updateNested('comedor', 'medidas', e.target.value)} /></InputGroup></div>
-                                    <InputGroup label="Nota"><input className="w-full p-2 border rounded text-xs" placeholder="Detalle comedor..." value={formData.comedor.nota} onChange={e => updateNested('comedor', 'nota', e.target.value)} /></InputGroup>
-                                </div>
-                            </div>
-                        </Section>
+      </main>
+    </div>
+  );
+}
 
-                        <Section title="Exterior y Parking" iconName="Trees" isOpen={openSections.exterior} onToggle={() => setOpenSections(p => ({...p, exterior: !p.exterior}))}>
-                            <div className="p-3 border rounded-lg mb-4">
-                                <div className="flex justify-between mb-2"><h4 className="font-bold text-slate-700">Parking</h4><CheckboxBtn label="SI" checked={formData.parking.existe} onChange={v => updateNested('parking', 'existe', v)} /></div>
-                                {formData.parking.existe && (
-                                    <div className="space-y-2">
-                                        <InputGroup label="Ubicación"><RadioOptions name="parkType" options={['Interior', 'Exterior']} value={formData.parking.tipo} onChange={v => updateNested('parking', 'tipo', v)} /></InputGroup>
-                                        <div className="flex gap-2">
-                                            <InputGroup label="Plazas" className="w-1/2"><input type="text" className="w-full p-1 border rounded" value={formData.parking.plazas} onChange={e => updateNested('parking', 'plazas', e.target.value)} /></InputGroup>
-                                            <InputGroup label="Medidas" className="w-1/2"><input type="text" className="w-full p-1 border rounded" value={formData.parking.medidas} onChange={e => updateNested('parking', 'medidas', e.target.value)} /></InputGroup>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </Section>
-                        
-                    </main>
+// Subcomponentes (Login/Dashboard) sin cambios mayores, solo integración
+const LoginScreen = ({ onLogin, dbStatus }) => {
+  const [u, setU] = useState(''); const [p, setP] = useState(''); const [err, setErr] = useState('');
+  return (
+    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+      <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm">
+        <div className="text-center mb-6"><div className="bg-blue-600 w-12 h-12 rounded-lg flex items-center justify-center mx-auto mb-2 text-white"><Home size={24}/></div><h1 className="text-2xl font-bold">m realtors</h1></div>
+        <form onSubmit={e => {e.preventDefault(); if(!onLogin(u,p)) setErr('Error');}} className="space-y-3">
+            <input className="w-full p-3 border rounded-lg" placeholder="Usuario" value={u} onChange={e=>setU(e.target.value)}/>
+            <input type="password" className="w-full p-3 border rounded-lg" placeholder="Clave" value={p} onChange={e=>setP(e.target.value)}/>
+            {err && <p className="text-red-500 text-center text-sm">{err}</p>}
+            <button className="w-full bg-slate-900 text-white p-3 rounded-lg font-bold">Entrar</button>
+        </form>
+        <div className="mt-4 text-center text-xs text-slate-400">{dbStatus ? <span className="text-green-500 flex justify-center items-center gap-1"><Cloud size={12}/> Cloud</span> : <span className="text-orange-500 flex justify-center items-center gap-1"><CloudOff size={12}/> Local</span>}</div>
+      </div>
+    </div>
+  );
+};
+
+const Dashboard = ({ user, valuations, onNew, onEdit, onDelete, onLogout }) => {
+    const [s, setS] = useState('');
+    const fil = valuations.filter(v => v.address.toLowerCase().includes(s.toLowerCase()));
+    return (
+        <div className="min-h-screen bg-slate-100 p-4">
+            <div className="max-w-4xl mx-auto">
+                <div className="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm">
+                    <div><h1 className="text-xl font-bold">Hola, {user.name}</h1><p className="text-xs text-slate-500">{valuations.length} Valoraciones</p></div>
+                    <button onClick={onLogout} className="p-2 bg-slate-100 rounded-full"><LogOut size={20}/></button>
                 </div>
-            );
-        }
-
-        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
-    </script>
-</body>
-</html>
+                <div className="flex gap-2 mb-4">
+                    <div className="flex-1 bg-white p-2 rounded-lg border flex items-center gap-2"><Search size={20} className="text-slate-400"/><input className="w-full outline-none" placeholder="Buscar..." value={s} onChange={e=>setS(e.target.value)}/></div>
+                    <button onClick={onNew} className="bg-slate-900 text-white px-4 rounded-lg font-bold shadow-lg flex items-center gap-2"><Plus size={20}/> <span className="hidden sm:inline">Nueva</span></button>
+                </div>
+                <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+                    {fil.map(v => (
+                        <div key={v.id} onClick={() => onEdit(v)} className="p-4 border-b hover:bg-slate-50 cursor-pointer flex justify-between items-center">
+                            <div><h3 className="font-bold">{v.address}</h3><p className="text-xs text-slate-500">{v.date} • {v.creator}</p></div>
+                            <button onClick={e=>{e.stopPropagation(); onDelete(v.id)}} className="text-slate-300 hover:text-red-500"><Trash2/></button>
+                        </div>
+                    ))}
+                    {fil.length===0 && <div className="p-8 text-center text-slate-400">Sin resultados</div>}
+                </div>
+            </div>
+        </div>
+    );
+};
