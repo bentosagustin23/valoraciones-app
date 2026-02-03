@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>m realtors | Valoraciones</title>
+    
+    <!-- LIBRERÍAS (React, Estilos, Iconos y Firebase) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+
+    <style>
+        /* Estilos para impresión y móvil */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; -webkit-print-color-adjust: exact; }
+            .break-inside-avoid { page-break-inside: avoid; }
+        }
+        body { -webkit-tap-highlight-color: transparent; }
+        input, select, textarea { font-size: 16px !important; } /* Evita zoom en iPhone */
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // --- 1. CONEXIÓN A LA NUBE (FIREBASE) ---
+       const firebaseConfig = {
+  apiKey: "AIzaSyBO4Q__t8QynrfwJ6PbwQYa_322hsNL8wI",
+  authDomain: "valoraciones-maresme-fa2b8.firebaseapp.com",
+  projectId: "valoraciones-maresme-fa2b8",
+  storageBucket: "valoraciones-maresme-fa2b8.firebasestorage.app",
+  messagingSenderId: "1081791203093",
+  appId: "1:1081791203093:web:8cc7d40a2f1ccbd5a00b1c"
+};
+
+        // Inicializar Firebase
+        let db, auth;
+        try {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(firebaseConfig);
+            }
+            db = firebase.firestore();
+            auth = firebase.auth();
+        } catch (error) {
+            console.error("Firebase Error:", error);
+        }
+
+        // --- 2. COMPONENTES VISUALES ---
+        
+        // Iconos SVG (Lucide)
+        const Icons = {
+            Building2: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>,
+            User: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+            FileText: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>,
+            Home: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            Ruler: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>,
+            Zap: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+            Trees: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 5.3-2.1"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .6-1.7L13 2.6a1 1 0 0 0-1.4 0L8.2 7.3a1 1 0 0 0 .6 1.7H9l-2 3.7"/></svg>,
+            CheckSquare: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>,
+            ChevronDown: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>,
+            ChevronUp: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>,
+            Save: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
+            Printer: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>,
+            Trash2: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-2 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>,
+            Plus: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>,
+            Search: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
+            LogOut: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>,
+            Cloud: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.5 19c0-1.7-1.3-3-3-3h-1.1c-.1-2.9-2.4-5.2-5.3-5.3-2.6-.1-5 1.7-5.5 4.3"/><path d="M5.5 19A4.5 4.5 0 0 1 6 10.3"/><path d="M17.5 19a4.5 4.5 0 0 0 .5-9"/></svg>,
+            CloudOff: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22.6 14.6a5 5 0 0 0-4-7.4"/><path d="M15 8.7a6.9 6.9 0 0 0-6.1-2.4"/><path d="M9.8 19h10a4.8 4.8 0 0 0 4.2-4.6"/><path d="M2 2l20 20"/><path d="M5.6 5.6a8 8 0 0 0-1.2 5.8"/><path d="M2 15a5.7 5.7 0 0 0 7.7 7.7"/></svg>,
+            Shield: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+            Droplet: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2.6c-4 4.3-8 9-8 13.4 0 3.3 2.7 6 6 6s6-2.7 6-6c0-4.4-4-9.1-8-13.4z"/></svg>,
+            Sofa: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/><path d="M5 21v-8"/><path d="M19 21v-8"/><path d="M2 17h20"/></svg>,
+            Utensils: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>,
+            Bath: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1.9 2.3l.8.8"/><path d="M15 10A13 13 0 1 0 2 10"/><path d="M9 20h6"/></svg>,
+            Star: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        };
+
+        const Section = ({ title, iconName, children, isOpen, onToggle }) => {
+            const IconComponent = Icons[iconName] || Icons.Home;
+            return (
+                <div className="mb-4 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print:border-0 print:shadow-none print:mb-8 break-inside-avoid">
+                    <button onClick={onToggle} className="w-full flex items-center justify-between p-4 bg-slate-50 border-b border-slate-100 active:bg-slate-200 transition-colors no-print touch-manipulation">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 bg-blue-100 text-blue-700 rounded-lg"><IconComponent size={22} /></div>
+                            <h2 className="text-lg font-bold text-slate-800 text-left uppercase tracking-wide">{title}</h2>
+                        </div>
+                        {isOpen ? <Icons.ChevronUp size={22} /> : <Icons.ChevronDown size={22} />}
+                    </button>
+                    
+                    <div className="hidden print:flex items-center gap-2 p-2 border-b-2 border-slate-800 mb-4 break-inside-avoid">
+                        <IconComponent size={20} className="text-slate-800" />
+                        <h2 className="text-xl font-bold text-slate-900 uppercase">{title}</h2>
+                    </div>
+
+                    <div className={`p-4 md:p-6 ${isOpen ? 'block' : 'hidden'} print:block print:p-0`}>
+                        {children}
+                    </div>
+                </div>
+            );
+        };
+
+        const InputGroup = ({ label, children, className = "" }) => (
+            <div className={`flex flex-col gap-1.5 ${className} break-inside-avoid`}>
+                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider print:text-black">{label}</label>
+                {children}
+            </div>
+        );
+
+        const CheckboxBtn = ({ label, checked, onChange }) => (
+            <label className={`
+                flex items-center justify-center px-3 py-2 rounded-lg border cursor-pointer transition-all text-sm font-medium touch-manipulation select-none
+                ${checked 
+                ? 'bg-blue-600 border-blue-600 text-white shadow-md print:bg-white print:text-black print:border-black print:justify-start print:px-0 print:shadow-none' 
+                : 'bg-white border-slate-200 text-slate-600 active:bg-slate-100 no-print'}
+            `}>
+                <input type="checkbox" className="hidden" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+                <span className="no-print">{label}</span>
+                <span className="hidden print:inline-flex items-center gap-2">
+                    <Icons.CheckSquare size={16} /> {label}
+                </span>
+            </label>
+        );
+
+        const RadioOptions = ({ name, options, value, onChange }) => (
+            <div className="flex flex-wrap gap-2">
+                {options.map((opt) => (
+                    <label key={opt} className={`
+                        flex-1 min-w-[80px] text-center px-2 py-2 rounded-lg border cursor-pointer transition-all text-xs font-bold uppercase touch-manipulation select-none
+                        ${value === opt 
+                            ? 'bg-slate-800 border-slate-800 text-white shadow-md print:bg-transparent print:text-black print:border-2 print:border-black' 
+                            : 'bg-white border-slate-200 text-slate-600 active:bg-slate-100 no-print'}
+                    `}>
+                        <input type="radio" name={name} className="hidden" value={opt} checked={value === opt} onChange={(e) => onChange(e.target.value)} />
+                        {opt}
+                    </label>
+                ))}
+            </div>
+        );
+
+        const TextArea = ({ value, onChange, placeholder, rows = 3 }) => (
+            <textarea 
+                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-y"
+                rows={rows}
+                placeholder={placeholder}
+                value={value}
+                onChange={onChange}
+            />
+        );
+
+        // --- 3. ESTADO INICIAL DE LA APP ---
+        const initialFormState = {
+            tipoInmueble: 'Piso', direccion: '', refCatastral: '',
+            propietario1: { nombre: '', nif: '', email: '', movil: '' },
+            propietario2: { nombre: '', nif: '', email: '', movil: '' },
+            tipoPropiedad: 'Plena',
+            cedula: 'SI', certificadoEnergetico: 'En trámite', 
+            ite: 'NO', fechaIte: '', fechaItePrevista: '',
+            cargas: 'No', notasCargas: '',
+            certificadoDeuda: false, tasacionPrevia: '', valorTasacion: '', licenciasObra: '',
+            ibiCoste: '', residuosCoste: '', gastosComunidad: '', luzAguaCoste: '',
+            estadoGeneral: 'Bueno', humedades: false, 
+            supConstruida: '', supHabitable: '', alturaTecho: '', molduras: false,
+            anioConstruccion: '', ultimaReforma: '', revestimientoSuelo: '',
+            materialConstruccion: 'Hormigón', fachadaTipo: '',
+            carpinteriaExtMarca: '', carpinteriaExtVidrio: '', persianasMotor: false, aislamientoAcustico: 'Normal',
+            carpinteriaIntMaterial: '', puertasAltura: '', sueloRadiante: false,
+            calefaccion: { presencia: false, fuente: 'Gas', sistema: 'Radiadores' },
+            aireAcondicionado: { presencia: false, sistema: 'Split', unidades: '', ubicacion: '' },
+            estadoPlomeria: '', estadoGas: '', calderaTipo: '', calentadorAgua: '',
+            instalacionElectrica: 'Origen', domotica: 'Ninguna', conectividad: false,
+            puertaSeguridad: false, vigilancia: 'No', horarioPorteria: '', 
+            alarma: { perimetral: false, interior: false }, cajaFuerte: false, accesoBiometrico: false,
+            cocina: { medidas: '', nevera: false, vitro: false, gas: false, induccion: false, micro: false, lavavajillas: false, lavadero: 'No', marcasElectro: '', encimeraTipo: '', isla: false },
+            salon: { int: false, ext: true, medidas: '', nota: '' }, 
+            comedor: { int: true, ext: false, medidas: '', nota: '' },
+            habitaciones: [{ id: 1, tipo: 'Doble', int: false, ext: true, armarios: false, medidas: '' }],
+            banos: [{ id: 1, tipo: 'Completo', ducha: true, banera: false, reformado: false, marcas: '', jacuzzi: false }],
+            balcon: { existe: false, medidas: '', orientacion: '' }, 
+            terraza: { existe: false, medidas: '', orientacion: '' },
+            piscina: { presencia: false, tipo: 'Privada', medidas: '', forma: 'Rectangular', agua: 'Cloro' },
+            jardin: { presencia: false, medidas: '', tipo: 'Césped', tipoDesnivel: 'En una sola planta', vistas: '' },
+            parking: { existe: false, tipo: 'Interior', tamano: 'Mediano', mismaFinca: true, cargadorElectrico: false, plazas: '', medidas: '' },
+            trastero: { existe: false, medidas: '', incluido: true },
+            gimnasio: false, cine: false, bodega: false, spa: false, pistaDeportiva: false, 
+            ascensorPrivado: false, ascensorComunitario: false,
+            zonaExclusiva: '', serviciosComunitarios: '',
+            checkDerramas: false, checkDerramasNota: '',
+            checkFondos: false, checkFondosNota: '', // Fondos Comunidad
+            checkHumedadesNota: '', checkEficienciaSolar: '', observaciones: ''
+        };
+
+        function App() {
+            const [user, setUser] = useState(null);
+            const [view, setView] = useState('login');
+            const [valuations, setValuations] = useState([]);
+            const [currentValuation, setCurrentValuation] = useState(null);
+            const [formData, setFormData] = useState(initialFormState);
+            const [isCloudEnabled, setIsCloudEnabled] = useState(false);
+            const [isLoading, setIsLoading] = useState(false);
+            const [isAuthReady, setIsAuthReady] = useState(false);
+
+            const [openSections, setOpenSections] = useState({
+                general: true, legal: false, structure: false, qualities: false,
+                installations: false, distribution: false, exterior: false, 
+                luxury: false, technical: false
+            });
+
+            // 1. Manejo de Auth (Corregido: Espera conexión)
+            useEffect(() => {
+                if (auth) {
+                    const unsubscribe = auth.onAuthStateChanged(u => {
+                        if (u) setIsAuthReady(true);
+                        else auth.signInAnonymously().catch(e => console.warn("Auth Fail", e));
+                    });
+                    return () => unsubscribe();
+                } else {
+                    setIsAuthReady(true);
+                }
+            }, []);
+
+            // 2. Manejo de Datos (Solo carga si hay permisos)
+            useEffect(() => {
+                if (isAuthReady && db && auth && auth.currentUser) {
+                    setIsCloudEnabled(true);
+                    const unsubscribe = db.collection("valoraciones").orderBy("date", "desc")
+                        .onSnapshot(snapshot => {
+                            const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                            setValuations(docs);
+                        }, err => {
+                            console.error("Permisos Error:", err);
+                            setIsCloudEnabled(false);
+                            const local = localStorage.getItem('valuations');
+                            if (local) setValuations(JSON.parse(local));
+                        });
+                    return () => unsubscribe();
+                } else if (isAuthReady) {
+                    const local = localStorage.getItem('valuations');
+                    if (local) setValuations(JSON.parse(local));
+                }
+            }, [isAuthReady]);
+
+            const handleLogin = (u, p) => {
+                if ((u === 'Agustin' && p === 'Maresme123') || (['Euge', 'Adri', 'Natalia'].includes(u) && p === '1234')) {
+                    setUser({ name: u, role: u === 'Agustin' ? 'admin' : 'user' });
+                    setView('dashboard');
+                    return true;
+                }
+                return false;
+            };
+
+            const handleLogout = () => { setUser(null); setView('login'); setFormData(initialFormState); };
+            const startNew = () => { setFormData(initialFormState); setCurrentValuation(null); setView('editor'); window.scrollTo(0,0); };
+            const editVal = (val) => { setFormData(val.data); setCurrentValuation(val); setView('editor'); window.scrollTo(0,0); };
+            
+            const saveValuation = async () => {
+                setIsLoading(true);
+                const newVal = {
+                    creator: user.name,
+                    date: currentValuation?.date || new Date().toLocaleString(),
+                    address: formData.direccion || 'Sin Dirección',
+                    data: formData,
+                    timestamp: Date.now()
+                };
+                
+                try {
+                    if (isCloudEnabled) {
+                        if (currentValuation?.id) await db.collection("valoraciones").doc(currentValuation.id).update(newVal);
+                        else await db.collection("valoraciones").add(newVal);
+                    } else {
+                        const updated = currentValuation?.id 
+                            ? valuations.map(v => v.id === currentValuation.id ? { ...newVal, id: currentValuation.id } : v)
+                            : [...valuations, { ...newVal, id: Date.now().toString() }];
+                        setValuations(updated);
+                        localStorage.setItem('valuations', JSON.stringify(updated));
+                    }
+                    setView('dashboard');
+                } catch (e) { alert("Error guardando: " + e.message); } 
+                finally { setIsLoading(false); }
+            };
+
+            const deleteValuation = async (id) => {
+                if(!window.confirm('¿Borrar?')) return;
+                if (isCloudEnabled) await db.collection("valoraciones").doc(id).delete();
+                else {
+                    const updated = valuations.filter(v => v.id !== id);
+                    setValuations(updated);
+                    localStorage.setItem('valuations', JSON.stringify(updated));
+                }
+            };
+
+            const updateField = (f, v) => setFormData(p => ({ ...p, [f]: v }));
+            const updateNested = (p, f, v) => setFormData(prev => ({ ...prev, [p]: { ...prev[p], [f]: v } }));
+            const updateArr = (arrName, id, f, v) => setFormData(p => ({ ...p, [arrName]: p[arrName].map(i => i.id === id ? { ...i, [f]: v } : i) }));
+
+            // --- VISTAS ---
+            if (view === 'login') return (
+                <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+                    <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm">
+                        <div className="text-center mb-6">
+                            <div className="bg-blue-600 w-12 h-12 rounded-lg flex items-center justify-center mx-auto mb-2 text-white"><Icons.Home size={24}/></div>
+                            <h1 className="text-2xl font-bold">m realtors</h1>
+                        </div>
+                        <form onSubmit={e => {e.preventDefault(); const u = e.target.user.value; const p = e.target.pass.value; if(!handleLogin(u,p)) alert('Error');}}>
+                            <input name="user" className="w-full p-3 border rounded-lg mb-3" placeholder="Usuario" />
+                            <input name="pass" type="password" className="w-full p-3 border rounded-lg mb-4" placeholder="Clave" />
+                            <button className="w-full bg-slate-900 text-white p-3 rounded-lg font-bold">Entrar</button>
+                        </form>
+                        <div className="mt-4 text-center text-xs text-slate-400">
+                            {isCloudEnabled ? <span className="text-green-500 font-bold">● Cloud Activo</span> : <span className="text-orange-500">● Modo Local</span>}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            if (view === 'dashboard') return (
+                <div className="min-h-screen bg-slate-100 p-4">
+                    <div className="max-w-4xl mx-auto">
+                        <div className="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm">
+                            <div><h1 className="text-xl font-bold">Hola, {user.name}</h1><p className="text-xs text-slate-500">{valuations.length} Valoraciones</p></div>
+                            <button onClick={handleLogout} className="p-2 bg-slate-100 rounded-full"><Icons.LogOut size={20}/></button>
+                        </div>
+                        <button onClick={startNew} className="w-full bg-slate-900 text-white p-4 rounded-xl font-bold shadow-lg mb-4 flex items-center justify-center gap-2"><Icons.Plus size={20}/> Nueva Valoración</button>
+                        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+                            {valuations.map(v => (
+                                <div key={v.id} onClick={() => editVal(v)} className="p-4 border-b hover:bg-slate-50 cursor-pointer flex justify-between items-center">
+                                    <div><h3 className="font-bold">{v.address}</h3><p className="text-xs text-slate-500">{v.date} • {v.creator}</p></div>
+                                    <button onClick={e=>{e.stopPropagation(); deleteValuation(v.id)}} className="text-slate-300 hover:text-red-500"><Icons.Trash2/></button>
+                                </div>
+                            ))}
+                            {valuations.length===0 && <div className="p-8 text-center text-slate-400">Sin valoraciones</div>}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- VISTA EDITOR ---
+            return (
+                <div className="min-h-screen bg-slate-100 pb-20 print:bg-white print:pb-0 font-sans text-slate-900">
+                    <header className="sticky top-0 z-50 bg-slate-900 text-white shadow-lg no-print">
+                        <div className="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
+                            <button onClick={() => setView('dashboard')} className="text-slate-400"><Icons.ChevronDown className="rotate-90"/></button>
+                            <div className="text-center"><h1 className="font-bold">Editor</h1><p className="text-[10px] text-slate-400">{formData.direccion || 'Nueva'}</p></div>
+                            <div className="flex gap-2">
+                                <button onClick={saveValuation} className="bg-green-600 p-2 rounded text-white flex gap-1 items-center"><Icons.Save size={18}/> {isLoading ? '...' : ''}</button>
+                                <button onClick={() => window.print()} className="bg-blue-600 p-2 rounded text-white"><Icons.Printer size={18}/></button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div className="hidden print:block mb-6 pt-4 border-b-4 border-slate-900 pb-4">
+                        <div className="flex justify-between items-end">
+                            <div><h1 className="text-3xl font-black uppercase tracking-widest text-slate-900">Valoración</h1><p className="text-slate-500 text-sm">m realtors | Agente: {user?.name}</p></div>
+                            <div className="text-right"><p className="text-lg font-bold">{formData.direccion}</p><p className="text-xs text-slate-400">{currentValuation?.date}</p></div>
+                        </div>
+                    </div>
+
+                    <main className="max-w-5xl mx-auto px-3 py-6 md:px-4 md:py-8 print:w-full">
+                        
+                        <Section title="Datos Generales" iconName="Building2" isOpen={openSections.general} onToggle={() => setOpenSections(p => ({...p, general: !p.general}))}>
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <InputGroup label="Tipo Inmueble"><RadioOptions name="tipoInmueble" options={['Casa', 'Piso', 'Loft', 'Ático', 'Otro']} value={formData.tipoInmueble} onChange={v => updateField('tipoInmueble', v)} /></InputGroup>
+                                <InputGroup label="Dirección"><input type="text" className="w-full p-2 border rounded" value={formData.direccion} onChange={e => updateField('direccion', e.target.value)} /></InputGroup>
+                                <InputGroup label="Ref. Catastral"><input type="text" className="w-full p-2 border rounded font-mono uppercase" value={formData.refCatastral} onChange={e => updateField('refCatastral', e.target.value)} /></InputGroup>
+                            </div>
+                        </Section>
+
+                        <Section title="Checklist Técnico" iconName="CheckSquare" isOpen={openSections.technical} onToggle={() => setOpenSections(p => ({...p, technical: !p.technical}))}>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+                                    <h4 className="font-bold text-yellow-900 mb-2">Estado Comunidad</h4>
+                                    <div className="space-y-4">
+                                        <div>
+                                            <div className="flex justify-between mb-1"><span className="text-sm font-medium">¿Derramas (ITE)?</span><CheckboxBtn label="SI" checked={formData.checkDerramas} onChange={v => updateField('checkDerramas', v)} /></div>
+                                            <textarea className="w-full p-2 text-xs border rounded bg-white" placeholder="Detalle derramas..." rows={2} value={formData.checkDerramasNota} onChange={e => updateField('checkDerramasNota', e.target.value)} />
+                                        </div>
+                                        <div className="pt-3 border-t border-yellow-200">
+                                            <div className="flex justify-between mb-1"><span className="text-sm font-medium">¿Fondos Disponibles?</span><CheckboxBtn label="SI" checked={formData.checkFondos} onChange={v => updateField('checkFondos', v)} /></div>
+                                            <textarea className="w-full p-2 text-xs border rounded bg-white" placeholder="Nota sobre fondos..." rows={2} value={formData.checkFondosNota} onChange={e => updateField('checkFondosNota', e.target.value)} />
+                                        </div>
+                                    </div>
+                                </div>
+                                <InputGroup label="Observaciones"><TextArea value={formData.observaciones} onChange={e => updateField('observaciones', e.target.value)} placeholder="Resumen valoración..." rows={6} /></InputGroup>
+                            </div>
+                        </Section>
+
+                        <Section title="Distribución" iconName="Home" isOpen={openSections.distribution} onToggle={() => setOpenSections(p => ({...p, distribution: !p.distribution}))}>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div className="p-3 border rounded-lg bg-slate-50">
+                                    <h4 className="font-bold text-slate-700 mb-2">Salón</h4>
+                                    <div className="flex gap-2 mb-2"><InputGroup label="Int"><CheckboxBtn label="SI" checked={formData.salon.int} onChange={v => updateNested('salon', 'int', v)} /></InputGroup><InputGroup label="Medidas"><input type="number" className="w-full p-2 border rounded" value={formData.salon.medidas} onChange={e => updateNested('salon', 'medidas', e.target.value)} /></InputGroup></div>
+                                    <InputGroup label="Nota"><input className="w-full p-2 border rounded text-xs" placeholder="Detalle salón..." value={formData.salon.nota} onChange={e => updateNested('salon', 'nota', e.target.value)} /></InputGroup>
+                                </div>
+                                <div className="p-3 border rounded-lg bg-slate-50">
+                                    <h4 className="font-bold text-slate-700 mb-2">Comedor</h4>
+                                    <div className="flex gap-2 mb-2"><InputGroup label="Int"><CheckboxBtn label="SI" checked={formData.comedor.int} onChange={v => updateNested('comedor', 'int', v)} /></InputGroup><InputGroup label="Medidas"><input type="number" className="w-full p-2 border rounded" value={formData.comedor.medidas} onChange={e => updateNested('comedor', 'medidas', e.target.value)} /></InputGroup></div>
+                                    <InputGroup label="Nota"><input className="w-full p-2 border rounded text-xs" placeholder="Detalle comedor..." value={formData.comedor.nota} onChange={e => updateNested('comedor', 'nota', e.target.value)} /></InputGroup>
+                                </div>
+                            </div>
+                        </Section>
+
+                        <Section title="Exterior y Parking" iconName="Trees" isOpen={openSections.exterior} onToggle={() => setOpenSections(p => ({...p, exterior: !p.exterior}))}>
+                            <div className="p-3 border rounded-lg mb-4">
+                                <div className="flex justify-between mb-2"><h4 className="font-bold text-slate-700">Parking</h4><CheckboxBtn label="SI" checked={formData.parking.existe} onChange={v => updateNested('parking', 'existe', v)} /></div>
+                                {formData.parking.existe && (
+                                    <div className="space-y-2">
+                                        <InputGroup label="Ubicación"><RadioOptions name="parkType" options={['Interior', 'Exterior']} value={formData.parking.tipo} onChange={v => updateNested('parking', 'tipo', v)} /></InputGroup>
+                                        <div className="flex gap-2">
+                                            <InputGroup label="Plazas" className="w-1/2"><input type="text" className="w-full p-1 border rounded" value={formData.parking.plazas} onChange={e => updateNested('parking', 'plazas', e.target.value)} /></InputGroup>
+                                            <InputGroup label="Medidas" className="w-1/2"><input type="text" className="w-full p-1 border rounded" value={formData.parking.medidas} onChange={e => updateNested('parking', 'medidas', e.target.value)} /></InputGroup>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </Section>
+                        
+                    </main>
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
